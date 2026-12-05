@@ -175,6 +175,9 @@
   "use strict";
   var D = JSON.parse(document.getElementById("wrapped-data").textContent);
   var S = D.stats || {}, I = D.insights || {}, SAFE = !!D.share_safe;
+  // Claude can rewrite any of the template's jokes (insights.captions); the template's own line is the fallback.
+  var CAPS = I.captions || {};
+  function quip(key, fallback) { return typeof CAPS[key] === "string" && CAPS[key] ? CAPS[key] : fallback; }
   var YEAR = S.year || new Date().getFullYear();
   // Data tier from collect.py: "none" | "light" | "medium" | "full". With too little data the page shows
   // basic counts only (cards marked basic) and nothing inferred.
@@ -188,7 +191,7 @@
     lemon:     ["#ffe74c", "#241e4e", "#ff5964", "#38618c", true],
     bubblegum: ["linear-gradient(160deg,#ffafcc,#ffc8dd)", "#3d0066", "#a2d2ff", "#ff006e", true],
     tangerine: ["linear-gradient(160deg,#ff7b00,#ff9e00)", "#1b1b1e", "#6a00f4", "#ffd000", true],
-    teal:      ["linear-gradient(165deg,#00a896,#028090)", "#fff", "#ff4d6d", "#fff3b0", false],
+    teal:      ["linear-gradient(165deg,#008577,#026b78)", "#fff", "#ff4d6d", "#fff3b0", false],
     ink:       ["linear-gradient(170deg,#121016,#24182e)", "#fff", "#ff4d6d", "#ffd166", false]
   };
   var ROTATION = ["sunset", "ocean", "lemon", "tangerine", "bubblegum", "teal", "grape"];
@@ -257,6 +260,19 @@
   var rot = 0;
   function next() { return ROTATION[rot++ % ROTATION.length]; }
 
+  // Background shapes must not wash out the text: each one is drawn only as strong as it can
+  // be while text over it keeps 4.5:1 contrast (the usual minimum for body text).
+  function rgbOf(h) { h = h.slice(1); if (h.length === 3) h = h.replace(/./g, "$&$&"); return [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255; }); }
+  function lum(c) { var f = function (v) { return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); }
+  function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+  function shapeOpacity(th, col, want) {
+    var bgs = (T[th][0].match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) || []).map(rgbOf), tx = rgbOf(T[th][1]), sc = rgbOf(col);
+    for (var op = want; op > .02; op -= .02) {
+      if (bgs.every(function (b) { return contrast(b.map(function (v, i) { return v * (1 - op) + sc[i] * op; }), tx) >= 4.5; })) return op;
+    }
+    return 0;
+  }
+
   function decorate(root, th, seed, calm) {
     var c = T[th];
     var r = function (i) { var x = Math.sin(seed * 9.13 + i * 4.7) * 10000; return x - Math.floor(x); };
@@ -267,9 +283,12 @@
       s.style.width = s.style.height = size + "px";
       s.style.left = (r(i + 6) * 100 - 25) + "%";
       s.style.top = (i === 0 ? -8 : i === 1 ? 38 : 70) + r(i + 9) * 10 + "%";
-      var col = i % 2 ? c[3] : c[2];
-      s.style.background = col; s.style.borderColor = col;
-      s.style.opacity = (s.className.indexOf("ring") > -1 ? .5 : .28) * (calm ? .4 : 1);
+      var want = (s.className.indexOf("ring") > -1 ? .5 : .28) * (calm ? .4 : 1);
+      var col = i % 2 ? c[3] : c[2], op = shapeOpacity(th, col, want);
+      // If this colour has to fade to almost nothing, use the theme's other shape colour when it holds up better.
+      var alt = i % 2 ? c[2] : c[3], altOp = shapeOpacity(th, alt, want);
+      if (op < want / 2 && altOp > op) { col = alt; op = altOp; }
+      s.style.background = col; s.style.borderColor = col; s.style.opacity = op;
       s.style.animationDelay = (-r(i) * 9) + "s";
       root.appendChild(s);
     }
@@ -335,16 +354,16 @@
   if (S.days_active) hero(next(), {
     kicker: "We hung out on", value: S.days_active, unit: "different days",
     caption: "That’s " + pct(S.days_active / 365) + " of the year. " +
-      (S.days_active / 365 > .5 ? "Honestly, we should get matching jackets." : S.days_active / 365 > .25 ? "Committed, but not clingy. Healthy." : "Low-key. We respect the boundaries.") +
+      quip("days", S.days_active / 365 > .5 ? "Honestly, we should get matching jackets." : S.days_active / 365 > .25 ? "Committed, but not clingy. Healthy." : "Low-key. We respect the boundaries.") +
       (S.first_prompt_at ? " It all started on " + dateLabel(S.first_prompt_at) + " at " + timeLabel(S.first_prompt_at) + "." : ""),
     sticker: "📅", basic: true });
 
   // Hours
   if (S.hours_active) card(next(), function (c) {
     var h = S.hours_active, mins = h < 1;
-    var eq = h >= 16 ? "That’s about " + fmt(h / 8) + " full workdays. Your manager doesn’t need the breakdown." :
+    var eq = CAPS.hours || (h >= 16 ? "That’s about " + fmt(h / 8) + " full workdays. Your manager doesn’t need the breakdown." :
       h >= 3.5 ? "That’s about " + fmt(h * 60 / 110) + " movies’ worth. Better plot, too." :
-      h >= 1 ? "About one very long lunch." : "Barely enough time to boil the kettle.";
+      h >= 1 ? "About one very long lunch." : "Barely enough time to boil the kettle.");
     put(c, [el("div", "kicker", "Active time together"), counter(mins ? Math.max(1, Math.round(h * 60)) : h, "big", { dec: !mins && h < 10 ? 1 : 0, prefix: "~" }),
       el("div", "unit", mins ? "minutes of back-and-forth" : "hours of back-and-forth"), el("div", "caption", eq),
       el("div", "fine", "Counted from message timestamps. Gaps over 15 minutes don’t count."), el("div", "spacer")]);
@@ -359,13 +378,13 @@
     var big = counter(S.prompts, "big hero echo fit pop");
     put(c, [el("div", "kicker", "You sent"), big, el("div", "unit", "prompts"),
       el("div", "caption", "About " + fmt(S.prompts / Math.max(S.sessions, 1)) + " per session. " +
-        (S.prompts / Math.max(S.sessions, 1) >= 5 ? "You do like a chat." : "Short and sweet. Efficient, or commitment issues?")), chips]);
+        quip("prompts", S.prompts / Math.max(S.sessions, 1) >= 5 ? "You do like a chat." : "Short and sweet. Efficient, or commitment issues?")), chips]);
   }, { layout: "center", basic: true });
 
   // Rhythm
   if (S.by_hour && sum(S.by_hour) >= 10) card(next(), function (c) {
     var h = S.peak_hour;
-    var label = h >= 21 || h < 4 ? "Night owl" : h < 9 ? "Early bird" : h < 12 ? "Morning person" : h < 17 ? "Nine-to-fiver" : "Evening shift";
+    var label = CAPS.peak_hour_label || (h >= 21 || h < 4 ? "Night owl" : h < 9 ? "Early bird" : h < 12 ? "Morning person" : h < 17 ? "Nine-to-fiver" : "Evening shift");
     var max = Math.max.apply(null, S.by_hour);
     var chart = el("div", "hours");
     S.by_hour.forEach(function (v, i) {
@@ -384,7 +403,7 @@
     if (H.new_years_day) nc.append(chip(fmt(H.new_years_day), "on New Year’s Day"));
     put(c, [el("div", "kicker", "Your peak hour"), el("div", "big", hourLabel(h)), el("div", "unit", label),
       el("div", "spacer"), chart, axis, topDay ? el("div", "caption", topDay + "s were your busiest day. " +
-        ({ Monday: "Of course they were.", Friday: "Bold. Very bold.", Saturday: "Do you… have hobbies?", Sunday: "Do you… have hobbies?" }[topDay] || "Midweek momentum.")) : null,
+        quip("busiest_day", { Monday: "Of course they were.", Friday: "Bold. Very bold.", Saturday: "Do you… have hobbies?", Sunday: "Do you… have hobbies?" }[topDay] || "Midweek momentum.")) : null,
       nc.childNodes.length ? nc : null]);
   }, { layout: "bottom", basic: true, sticker: (function (h) { return h >= 21 || h < 4 ? "🦉" : h < 9 ? "🐦" : "☀️"; })(S.peak_hour) });
 
@@ -406,7 +425,7 @@
     if (S.longest_session && S.longest_session.hours >= 0.5) recChips.push(chip(fmt(S.longest_session.hours, 1) + "h", "longest session"));
     hero(next(), { kicker: "Longest streak", value: S.longest_streak.days, unit: "days in a row",
       caption: dateLabel(S.longest_streak.from) + " to " + dateLabel(S.longest_streak.to) + ". " +
-        (S.longest_streak.days >= 10 ? "Not one day off. Respect. Also, go outside." : S.longest_streak.days >= 4 ? "Consistent. We love to see it." : "Consistency is a journey."),
+        quip("streak", S.longest_streak.days >= 10 ? "Not one day off. Respect. Also, go outside." : S.longest_streak.days >= 4 ? "Consistent. We love to see it." : "Consistency is a journey."),
       chips: recChips, sticker: "🔥" });
   }
 
@@ -459,6 +478,7 @@
       if (W.artefacts && W.messages_drafted) chips.push(chip(fmt(W.messages_drafted), "messages drafted"));
     }
     if (!o) return;
+    o.caption = quip("shipped", o.caption);
     o.kicker = "Claude shipped it"; o.chips = chips; o.sticker = "🚀";
     // Counted from Claude's own tool calls, so only as far back as the session logs go.
     var dw = S.detail_window || {};
@@ -566,19 +586,19 @@
   var skillItems = (S.skills_used || []).length ? S.skills_used : (S.commands_used || []);
   var skillsFromLogs = (S.skills_used || []).length > 0;
   if (skillItems.length) listCard("Heavy rotation", "Your top skills", skillItems.map(function (s) { return { name: s.name, v: fmt(s.count) + "×" }; }), next(),
-    { layout: "top", sticker: "✨", caption: "Taught Claude once, reused forever. Lazy in the best possible way.",
+    { layout: "top", sticker: "✨", caption: quip("skills", "Taught Claude once, reused forever. Lazy in the best possible way."),
       fine: skillsFromLogs ? codeOnlyNote : "" });
   var toolTotal = S.tools_total || sum((S.tools_used || []).map(function (t) { return t.count; })) || 1;
   if ((S.tools_used || []).length) barCard("Claude’s toolbox", PART ? "Share of Claude’s tool calls" : "Most-used tools",
     S.tools_used.slice(0, 6).map(function (t) { return { name: prettyTool(t.name), value: t.count, label: PART ? pct(t.count / toolTotal) : fmt(t.count) }; }), next(),
-    { caption: "Claude was very busy while you made a coffee.",
+    { caption: quip("tools", "Claude was very busy while you made a coffee."),
       fine: ((S.models || []).length ? "Mostly " + prettyModel(S.models[0].name) + " (" + pct(S.models[0].count / sum(S.models.map(function (m) { return m.count; }))) + " of replies). " : "") + sinceNote });
 
   // Manners: only for stats without Claude's side; otherwise the scoreboard covers it.
   if (S.prompts && !S.claude_manners) {
     var rate = (M.please_rate || 0) + (M.thanks_rate || 0);
-    var verdict = rate > .25 ? "Impeccably polite. When the robots take over, you’re on the nice list." :
-      rate > .08 ? "Polite when it counts. Claude noticed." : (M.swears || 0) > (M.please || 0) ? "More swears than pleases. Honest, at least." : "Straight to business. Pleasantries are for people with time.";
+    var verdict = CAPS.manners || (rate > .25 ? "Impeccably polite. When the robots take over, you’re on the nice list." :
+      rate > .08 ? "Polite when it counts. Claude noticed." : (M.swears || 0) > (M.please || 0) ? "More swears than pleases. Honest, at least." : "Straight to business. Pleasantries are for people with time.");
     var mChips = [chip(fmt(M.thanks || 0), "thank-yous"), chip(fmt(M.swears || 0), "swears" + (M.top_swear && !SAFE ? " (fave: " + censor(M.top_swear) + ")" : ""))];
     hero("bubblegum", { kicker: "Manners check", value: M.please || 0, unit: "times you said please", caption: verdict, chips: mChips, sticker: "🙏" });
   }
@@ -601,8 +621,8 @@
       g.append(el("span", "lab", r[0]), el("span", "num" + (!tie && !youWin ? " lose" : ""), fmt(r[1])),
         el("span", "num" + (!tie && youWin ? " lose" : ""), fmt(r[2])));
     });
-    var verdict = you > cl ? "You win on manners. Claude is taking notes." :
-      cl > you ? "Claude wins on manners. It had an unfair advantage: no deadlines." : "A draw. Mutual respect, mostly.";
+    var verdict = CAPS.scoreboard || (you > cl ? "You win on manners. Claude is taking notes." :
+      cl > you ? "Claude wins on manners. It had an unfair advantage: no deadlines." : "A draw. Mutual respect, mostly.");
     put(c, [el("div", "kicker", "Politeness scoreboard"), el("div", "unit", "You vs Claude"), g,
       el("div", "caption", verdict),
       el("div", "fine", "Nice words: your pleases and thank-yous vs Claude’s “good catch”, “great question” and “perfect!”." +
@@ -615,7 +635,7 @@
   if (!SAFE && SW.length >= 2 && swTotal >= 5) {
     var swTop = SW[0];
     var swCap = "At $2 a swear, you owe the jar $" + fmt(swTotal * 2) + ". " +
-      (swTop.count * 2 > swTotal ? "Loyal to " + censorLight(swTop.name) + ", and it shows." :
+      quip("swears", swTop.count * 2 > swTotal ? "Loyal to " + censorLight(swTop.name) + ", and it shows." :
        SW.length >= 6 ? "A rich and varied vocabulary. Your English teacher would be proud. Ish." :
        "A small but carefully chosen selection.");
     barCard("The swear jar", "Your swear breakdown",
@@ -627,8 +647,8 @@
   if (S.prompts) {
     var ch = P.challenges || 0, rs = P.rubber_stamps || 0, cor = P.corrections || 0;
     var questioner = ch >= rs;
-    var pbVerdict = ch > rs * 1.5 ? "You question everything. Claude had to earn every answer, and honestly, good." :
-      rs > ch * 1.5 ? "Big trust energy. Maybe ask “why?” a bit more in " + (YEAR + 1) + "." : "A healthy mix of trust and push-back. Therapist-approved.";
+    var pbVerdict = CAPS.pushback || (ch > rs * 1.5 ? "You question everything. Claude had to earn every answer, and honestly, good." :
+      rs > ch * 1.5 ? "Big trust energy. Maybe ask “why?” a bit more in " + (YEAR + 1) + "." : "A healthy mix of trust and push-back. Therapist-approved.");
     hero(next(), {
       kicker: "Did you keep Claude honest?", value: questioner ? ch : rs,
       unit: questioner ? "times you asked “why?” or “are you sure?”" : "straight “yes, do it” replies",
@@ -723,8 +743,8 @@
       var g = el("div", "grid"), cells = [];
       items.slice(0, 6).forEach(function (it) { var cell = el("div", "cell"); cell.append(counter(it.v, "val"), el("div", "lbl", it.l)); g.appendChild(cell); cells.push(cell); });
       c.content.append(el("div", "spacer"), el("div", "kicker", "Your setup"), el("div", "unit", items.length >= 4 ? "Power user." : "Made it yours."), g,
-        el("div", "caption", (items.length >= 4 ? "You didn’t just use Claude, you trained it. Teacher of the year." : "A few tweaks to make it yours. Tasteful.") +
-          (we > .35 ? " And you said “we” a lot. Team player confirmed." : "")));
+        el("div", "caption", CAPS.setup || ((items.length >= 4 ? "You didn’t just use Claude, you trained it. Teacher of the year." : "A few tweaks to make it yours. Tasteful.") +
+          (we > .35 ? " And you said “we” a lot. Team player confirmed." : ""))));
       delay(Array.prototype.slice.call(c.content.children, 1, 3).concat(cells, [c.content.lastChild]));
     }, { layout: "bottom", sticker: "🛠️" });
   })();

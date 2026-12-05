@@ -154,7 +154,8 @@ Read `<work-dir>/stats.json` and the sample. Write `<work-dir>/insights.json`:
                 "mix": [{"name": "Strategist", "share": 0.4}, {"name": "Maker", "share": 0.3}]},
   "awards": [{"award": "Weirdest question", "winner": "Can a spreadsheet be haunted?",
               "caption": "Asking the real questions."}],
-  "roast": ["Said 'quick question' 40 times. None of them were quick."]
+  "roast": ["Said 'quick question' 40 times. None of them were quick."],
+  "captions": {"streak": "Eleven days straight. Your plants have filed a missing persons report."}
 }
 ```
 
@@ -256,6 +257,28 @@ Guidance:
   110) is a one-line second place. It sits on the catchphrases card, only in the full
   page. List it in your hand-over with the awards. Leave it out if nothing was clearly
   funny.
+- **captions** (optional): your own joke for cards whose caption the page otherwise picks
+  from a few stock lines by threshold, so two people don't get identical jokes. Each value
+  replaces only the joke part; the facts around it (dates, percentages, "Tuesdays were your
+  busiest day.") stay. Write one only when you have something sharper and more specific
+  than the stock line, and only for a card that will show (its stat exists). Any key you
+  leave out keeps the stock line. Numbers you mention must come from `stats.json`. Keys and
+  what each sits next to:
+  - `days` (under 120): after "That's N% of the year."
+  - `hours` (under 120): the whole caption under active hours, so give the comparison too
+    ("about 12 full workdays…").
+  - `prompts` (under 100): after "About N per session."
+  - `peak_hour_label` (under 24): the short label under the peak hour, e.g. "Nine-to-fiver".
+  - `busiest_day` (under 90): after "<Day>s were your busiest day."
+  - `streak` (under 100): after the streak's dates.
+  - `shipped` (under 120): the caption on the "Claude shipped it" card.
+  - `skills` (under 120), `tools` (under 120): under the top skills and the toolbox.
+  - `manners` (under 120): the verdict on the please/thanks card.
+  - `scoreboard` (under 110): the verdict on the you-vs-Claude politeness card.
+  - `swears` (under 110): after "At $2 a swear, you owe the jar $N." Don't spell out
+    swear words; the page censors them in the list, not in your text.
+  - `pushback` (under 120): the verdict on the challenges vs rubber stamps card.
+  - `setup` (under 120): the whole caption on the setup card.
 - **Never put project names, chat titles, skill names or people's names in any insight
   text.** `--share-safe` also scrubs known names from insight text as a backstop.
 
@@ -268,7 +291,7 @@ python3 -I <skill-dir>/scripts/render.py --stats <work-dir>/stats.json \
   --insights <work-dir>/insights.json --out <work-dir>/wrapped.html --name "<first name>"
 ```
 
-To leave cards out, pass `--hide` with a comma-separated list: `swear-jar`, `projects`, `evolution`,
+To leave cards out, pass `--hide` with a comma-separated list: `swear-jar`, `evolution`,
 `nemesis`, `communication-style`, `awards` (alias `weirdest-question`), `roast`,
 `timeline`, `politeness`. Use it when the person says they don't want a card, rather than editing the
 template.

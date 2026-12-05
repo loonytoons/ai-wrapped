@@ -22,6 +22,12 @@ HERE = Path(__file__).resolve().parent
 
 INSIGHT_LIMITS = {"themes": 5, "work_kinds": 6, "fun_facts": 2}   # the page holds at most 30 cards
 
+# Optional quip overrides. Each replaces the template's own joke on that card; the facts around it
+# (dates, percentages) stay. Value is the length cap.
+CAPTION_KEYS = {"days": 120, "hours": 120, "prompts": 100, "peak_hour_label": 24, "busiest_day": 90,
+                "streak": 100, "shipped": 120, "skills": 120, "tools": 120, "manners": 120,
+                "scoreboard": 110, "swears": 110, "pushback": 120, "setup": 120}
+
 
 def clamp_str(v, n):
     return v[:n] if isinstance(v, str) else ""
@@ -64,12 +70,6 @@ def clean_insights(ins):
     nm = ins.get("nemesis")
     if isinstance(nm, dict) and nm.get("name"):
         out["nemesis"] = {"name": clamp_str(nm.get("name"), 40), "caption": clamp_str(nm.get("caption"), 160)}
-    labels = {}
-    for c in (ins.get("chat_labels") or [])[:10]:
-        if isinstance(c, dict) and c.get("id") and c.get("label"):
-            labels[str(c["id"])] = clamp_str(c.get("label"), 40)
-    if labels:
-        out["chat_labels"] = labels
     cs = ins.get("communication_style")
     if isinstance(cs, dict) and cs.get("name"):
         out["communication_style"] = {"name": clamp_str(cs.get("name"), 40), "line": clamp_str(cs.get("line"), 160)}
@@ -119,16 +119,6 @@ def clean_insights(ins):
     if isinstance(wq, dict) and wq.get("question"):
         out["weirdest_question"] = {"question": clamp_str(wq.get("question"), 110),
                                     "caption": clamp_str(wq.get("caption"), 140)}
-    areas = []
-    for pa in (ins.get("project_areas") or [])[:3]:
-        if isinstance(pa, dict) and isinstance(pa.get("project"), str):
-            rows = [{"name": clamp_str(a.get("name"), 32), "emoji": clamp_str(a.get("emoji"), 4),
-                     "sessions": [str(x) for x in (a.get("sessions") or []) if isinstance(x, (str, int))]}
-                    for a in (pa.get("areas") or [])[:6] if isinstance(a, dict) and a.get("name")]
-            if rows:
-                areas.append({"project": pa["project"], "areas": rows})
-    if areas:
-        out["project_areas"] = areas
     ev = ins.get("evolution")
     if isinstance(ev, dict):
         def side(x):
@@ -137,44 +127,13 @@ def clean_insights(ins):
         out["evolution"] = {"then": side(ev.get("then")), "now": side(ev.get("now")),
                             "summary": clamp_str(ev.get("summary"), 200),
                             "theme_shift": clamp_str(ev.get("theme_shift"), 120)}
+    caps = ins.get("captions")
+    if isinstance(caps, dict):
+        caps = {k: clamp_str(caps.get(k), n).strip() for k, n in CAPTION_KEYS.items()}
+        caps = {k: v for k, v in caps.items() if v}
+        if caps:
+            out["captions"] = caps
     return out
-
-
-TOP_PROJECT_ROWS = 6
-
-
-def split_projects(stats, ins):
-    """Split big projects into the areas Claude grouped their sessions into.
-
-    Claude only says which session ids belong to which area; the prompt counts come
-    from stats.project_sessions, so the numbers are measured, not estimated. Sessions
-    left out of every area, and sessions past the list's cap, go into "other".
-    Each row keeps its project in "project" so share-safe can rename it."""
-    by_proj = {ps["project"]: ps for ps in stats.get("project_sessions") or [] if isinstance(ps, dict)}
-    plans = {pa["project"]: pa["areas"] for pa in ins.get("project_areas") or []}
-    rows = []
-    for p in stats.get("top_projects") or []:
-        ps, areas = by_proj.get(p["name"]), plans.get(p["name"])
-        if not ps or not areas:
-            rows.append({"name": p["name"], "project": p["name"], "count": p["count"]})
-            continue
-        counts = {r["id"]: r["prompts"] for r in ps.get("sessions") or []}
-        used = set()
-        for a in areas:
-            ids = [i for i in a["sessions"] if i in counts and i not in used]
-            used.update(ids)
-            n = sum(counts[i] for i in ids)
-            if n:
-                label = (a["emoji"] + " " if a["emoji"] else "") + a["name"]
-                rows.append({"name": f'{p["name"]} · {label}', "project": p["name"], "area": label, "count": n})
-        rest = p["count"] - sum(counts[i] for i in used)
-        if rest > 0:
-            rows.append({"name": f'{p["name"]} · other', "project": p["name"], "area": "other", "count": rest})
-    rows.sort(key=lambda r: -r["count"])
-    stats["top_projects"] = rows[:TOP_PROJECT_ROWS]
-    stats.pop("project_sessions", None)   # session titles aren't shown; keep them off the page
-    ins.pop("project_areas", None)
-    return stats, ins
 
 
 # Cards that can be left out with --hide. Each removes the data the card is drawn from,
@@ -189,8 +148,6 @@ HIDEABLE = {
     "film": lambda s, i: (i.pop("film", None), i.pop("films", None)),
     "timeline": lambda s, i: s.__setitem__("timeline_hidden", True),   # by_month feeds another card too
     "politeness": lambda s, i: s.pop("claude_manners", None),
-    "chats": lambda s, i: s.pop("top_chats", None),
-    "projects": lambda s, i: s.pop("top_projects", None),
     # both evolution cards: "then vs now" (insights) and the metric comparison (stats)
     "evolution": lambda s, i: (i.pop("evolution", None),
                                [(s.get("evolution") or {}).pop(k, None) for k in ("early", "late")]),
@@ -198,16 +155,6 @@ HIDEABLE = {
     "communication-style": lambda s, i: (i.pop("communication_style", None), s.pop("communication_style", None)),
     "nemesis": lambda s, i: (i.pop("nemesis", None), s.pop("nemesis_candidates", None)),
 }
-
-
-def label_chats(stats, ins):
-    """Swap chat titles for the generic labels from insights; drop chats without one, so a
-    real title never reaches the page. Runs after share-safe has used the titles to scrub."""
-    labels = ins.pop("chat_labels", None) or {}
-    stats["top_chats"] = [{"name": labels[c["id"]], "count": c["count"]}
-                          for c in stats.get("top_chats") or []
-                          if isinstance(c, dict) and labels.get(c.get("id"))]
-    return stats, ins
 
 
 def private_names(stats):
@@ -243,22 +190,7 @@ def make_share_safe(stats, ins):
     ins.pop("awards", None)
     ins.pop("roast", None)               # roasts can quote habits like favourite replies
     ins.pop("funniest_claude", None)     # paraphrases of real conversations
-    for p in stats.get("top_projects") or []:
-        if p.get("area"):
-            p["area"] = scrub(p["area"], names)
     s = copy.deepcopy(stats)
-    alias = {}
-    for p in s.get("top_projects", []):
-        alias.setdefault(p.get("project") or p["name"], f"Project {len(alias) + 1}")
-    rows = []
-    for p in s.get("top_projects", []):
-        a = alias[p.get("project") or p["name"]]
-        row = {"name": a + (f' · {p["area"]}' if p.get("area") else ""), "count": p["count"]}
-        if p.get("area"):
-            row.update(project=a, area=p["area"])
-        rows.append(row)
-    s["top_projects"] = rows
-    s["top_chats"] = []
     s["nemesis_candidates"] = [dict(c, name=None) for c in s.get("nemesis_candidates", [])]
     s["top_words"] = []
     s["skills_used"] = [{"name": f"Skill {i + 1}", "count": p["count"]}
@@ -314,15 +246,17 @@ def main():
         print("note: data tier is", stats["data_tier"], "- ignoring insights so nothing is inferred from too little data")
         ins = {}
     pick_anthem(stats, ins, a.name or "")
-    stats, ins = split_projects(stats, ins)
     if a.share_safe:
         stats, ins = make_share_safe(stats, ins)
-    stats, ins = label_chats(stats, ins)
     for card in filter(None, (c.strip() for c in a.hide.split(","))):
         if card not in HIDEABLE:
             ap.error(f"--hide: unknown card {card!r}; choose from {', '.join(HIDEABLE)}")
         HIDEABLE[card](stats, ins)
 
+    # Project and chat names are only used above, to scrub insight text; no card shows them.
+    # project_sessions (session titles) only appears in stats.json files from older versions.
+    for key in ("top_projects", "top_chats", "project_sessions"):
+        stats.pop(key, None)
     payload = {"stats": stats, "insights": ins, "share_safe": a.share_safe,
                "name": a.name[:30]}
     # Escape so nothing in the data can close the <script> tag or inject markup.

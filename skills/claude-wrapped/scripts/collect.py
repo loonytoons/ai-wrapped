@@ -254,9 +254,6 @@ class Recorder:
         self.session_events = defaultdict(list)   # (source, id) -> [local ts]
         self.session_meta = {}      # (source, id) -> {project, title}
         self.claude_swears = 0      # for the politeness scoreboard
-        self.code_titles = {}       # (source, id) -> Claude Code session title
-        self.code_titles_custom = set()
-        self.session_dirs = defaultdict(Counter)  # (source, id) -> folder -> file touches
         self.assistant_words = 0
         self.tools = Counter()
         self.skills = Counter()
@@ -285,7 +282,6 @@ class Recorder:
         self.phrases_by_sid = defaultdict(Counter)
         self.last_reply = {}         # session -> Claude's latest reply text
         self.laughs = []             # (Claude's reply before, your laughing prompt, ts)
-        self.project_sessions_cache = None
         self.detail_from = None      # first day of surviving Claude Code logs (Claude's side)
         self._seen_text = set()
         self.coverage = {}
@@ -357,10 +353,6 @@ class Recorder:
             self.files_written.add(fp)
         elif name in ("Edit", "MultiEdit", "NotebookEdit"):
             self.files_edited.add(fp)
-
-    def cache_sessions(self, rows):
-        self.project_sessions_cache = rows
-        return rows
 
     def assistant_text(self, key, text, day=None, sid=None):
         """Count words and catchphrases once per distinct assistant text block."""
@@ -462,16 +454,6 @@ def read_claude_code(rec, cdir, pricing):
                 if RE_SELF_RUN.search(line):
                     rec.self_sessions.add(("code", e.get("sessionId") or fp.stem))
                 typ = e.get("type")
-                if typ in ("ai-title", "custom-title"):
-                    # Session titles: Claude's automatic one, or the person's own rename,
-                    # which wins. Used to split big projects into areas.
-                    t = e.get("customTitle") if typ == "custom-title" else e.get("aiTitle")
-                    tsid = ("code", e.get("sessionId") or fp.stem)
-                    if t and (typ == "custom-title" or tsid not in rec.code_titles_custom):
-                        rec.code_titles[tsid] = str(t)[:80]
-                        if typ == "custom-title":
-                            rec.code_titles_custom.add(tsid)
-                    continue
                 if typ not in ("user", "assistant"):
                     continue
                 ts = rec.local(parse_ts(e.get("timestamp")))
@@ -530,15 +512,6 @@ def read_claude_code(rec, cdir, pricing):
                             name = b.get("name") or "?"
                             inp = b.get("input") or {}
                             rec.tools[name] += 1
-                            fpath = inp.get("file_path") or inp.get("notebook_path")
-                            root = rec.session_meta[sid].get("root")
-                            if fpath and root and not e.get("isSidechain"):
-                                try:
-                                    rel = Path(str(fpath)).relative_to(root).parts[:-1]
-                                except ValueError:
-                                    rel = None   # outside the checkout (scratchpad, memory…)
-                                if rel is not None:
-                                    rec.session_dirs[sid]["/".join(rel[:3]) or "(top level)"] += 1
                             if name == "Bash":
                                 cmd = str(inp.get("command") or "")
                                 rec.note_shell_files(cmd, e.get("cwd") or "")
@@ -1304,45 +1277,6 @@ def top(counter, n=5):
     return [{"name": k, "count": v} for k, v in counter.most_common(n)]
 
 
-# A project is split into areas when it's big enough for a breakdown to say something.
-SPLIT_MIN_PROMPTS = 100
-SPLIT_MIN_SHARE = 0.2       # of all Claude Code prompts
-SPLIT_MIN_SESSIONS = 4
-SPLIT_MAX_PROJECTS = 3
-SPLIT_MAX_SESSIONS = 200
-
-
-def project_sessions(rec, prompts, projects):
-    """Sessions of each big Claude Code project, with title, prompt count, the folder the
-    session started in and the folders of files it touched, so the insights step can
-    group them into areas (monoliths and monorepos hold many projects in one repo).
-    Holds names only, no prompt text."""
-    code_total = sum(1 for p in prompts if p["source"] == "code") or 1
-    per_session = Counter(p["session"] for p in prompts if p["source"] == "code")
-    out = []
-    for name, n in projects.most_common():
-        if len(out) >= SPLIT_MAX_PROJECTS:
-            break
-        if n < SPLIT_MIN_PROMPTS or n / code_total < SPLIT_MIN_SHARE:
-            continue
-        sids = [sid for sid in per_session if rec.session_meta.get(sid, {}).get("project") == name]
-        if len(sids) < SPLIT_MIN_SESSIONS:
-            continue
-        sids.sort(key=lambda sid: -per_session[sid])
-        rows = []
-        for sid in sids[:SPLIT_MAX_SESSIONS]:
-            meta = rec.session_meta.get(sid, {})
-            # Stable id from the session's own id, so a re-run doesn't reshuffle the
-            # session ids that insights.json groups into areas.
-            sid_hash = hashlib.sha1(str(sid[1]).encode("utf-8")).hexdigest()[:6]
-            rows.append({"id": f"s{sid_hash}", "title": rec.code_titles.get(sid) or "",
-                         "prompts": per_session[sid], "subdir": meta.get("subdir") or "",
-                         "dirs": [d for d, _ in rec.session_dirs[sid].most_common(3)]})
-        out.append({"project": name, "prompts": n, "sessions": rows,
-                    "untracked_prompts": n - sum(r["prompts"] for r in rows)})
-    return out
-
-
 def build_stats(rec, setup_code, setup_chat, chat_count, code_files, chat_model, pricing):
     prompts = rec.prompts
     prompts.sort(key=lambda p: p["ts"])
@@ -1531,7 +1465,6 @@ def build_stats(rec, setup_code, setup_chat, chat_count, code_files, chat_model,
                      ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]},
         "peak_hour": hours.most_common(1)[0][0] if hours else None,
         "top_projects": top(projects),
-        "project_sessions": rec.cache_sessions(project_sessions(rec, prompts, projects)),
         "top_chats": top_chats,
         "top_words": top(word_counter, 10),
         "skills_used": top(rec.skills, 8),
@@ -1623,22 +1556,6 @@ def write_sample(rec, titles, out_path, seed):
                              "text": p["text"][:SAMPLE_CHARS]} for p in openers],
         "chat_titles": titles[:1000],
     }
-    # Openers of untitled sessions in big projects, keyed by the same stable id as
-    # stats.project_sessions, so areas can be grouped for sessions with no title.
-    big = {r["project"]: {s_["id"] for s_ in r["sessions"] if not s_["title"]}
-           for r in rec.project_sessions_cache or []}
-    pso = {}
-    for sid, p in first_of_session.items():
-        if sid[0] != "code":
-            continue
-        ids = big.get(rec.session_meta.get(sid, {}).get("project"))
-        if not ids:
-            continue
-        h = "s" + hashlib.sha1(str(sid[1]).encode("utf-8")).hexdigest()[:6]
-        if h in ids:
-            pso[h] = p["text"][:160]
-    if pso:
-        data["project_session_openers"] = pso
     # What made you laugh (or gasp): the end of Claude's reply, where the punchline
     # usually is, and your reaction. Laughs first, then surprises, most recent first.
     laughs = sorted((x for x in rec.laughs if x[4] not in rec.self_sessions),
