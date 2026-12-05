@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your Year with Claude</title>
+<style>
+  /* Bricolage Grotesque, SIL Open Font License 1.1 (see assets/fonts/OFL.txt). Inlined by render.py. */
+  @font-face { font-family: "Wrapped Display"; src: url("__FONT_DATA__") format("woff2");
+    font-weight: 200 800; font-stretch: 75% 100%; font-display: block; }
+  :root { --ease: cubic-bezier(.2,.8,.2,1); --display: "Wrapped Display", ui-sans-serif, system-ui, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0c0b10; overflow: hidden;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+  body { display: grid; place-items: center; }
+  .stage { position: relative; width: min(100vw, calc(100vh * 9 / 16)); height: min(100vh, calc(100vw * 16 / 9));
+    overflow: hidden; border-radius: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.5); user-select: none;
+    container-type: size; }
+  @media (max-width: 600px) { .stage { border-radius: 0; width: 100vw; height: 100vh; height: 100dvh; } }
+
+  .progress { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 4px; z-index: 20; }
+  .seg { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.32); overflow: hidden; }
+  .seg i { display: block; height: 100%; width: 0; background: #fff; }
+  .topbar { position: absolute; top: 24px; left: 16px; right: 16px; display: flex; justify-content: space-between;
+    align-items: center; z-index: 20; font: 800 12px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+  .topbar button { background: rgba(0,0,0,.18); color: inherit; border: 0; border-radius: 999px; width: 32px; height: 32px;
+    font-size: 13px; cursor: pointer; }
+
+  /* ---------- cards */
+  .card { position: absolute; inset: 0; padding: 76px 7cqw 34px; display: flex; flex-direction: column;
+    opacity: 0; pointer-events: none; overflow: hidden; transform: scale(1.04);
+    transition: opacity .45s var(--ease), transform .8s var(--ease); }
+  .card.active { opacity: 1; transform: none; }
+  .card .content { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 2.2cqh; height: 100%; }
+  .card .spacer { flex: 1; }
+
+  /* layouts */
+  .lay-top .spacer { order: 99; }
+  .lay-center .content { justify-content: center; align-items: center; text-align: center; }
+  .lay-center .spacer { display: none; }
+  .lay-center .caption { margin: 0 auto; }
+  .lay-center .chips { justify-content: center; }
+  .lay-hero .content { gap: 1.6cqh; }
+
+  /* background decoration */
+  .shape { position: absolute; z-index: 1; border-radius: 50%; animation: float 9s ease-in-out infinite alternate; }
+  .shape.sq { border-radius: 28%; }
+  .shape.ring { background: transparent !important; border: 18px solid; }
+  @keyframes float { from { transform: translate(0,0) rotate(0deg) scale(1); } to { transform: translate(14px,-22px) rotate(18deg) scale(1.06); } }
+  .band { position: absolute; z-index: 1; left: -20%; width: 140%; white-space: nowrap; font: 800 17cqw/1 var(--display);
+    letter-spacing: -.04em; opacity: .13; transform: rotate(-8deg); animation: slide 22s linear infinite; }
+  @keyframes slide { from { transform: rotate(-8deg) translateX(0); } to { transform: rotate(-8deg) translateX(-30%); } }
+  .sticker { position: absolute; z-index: 3; top: 9cqh; right: 7cqw; font-size: 21cqw; line-height: 1;
+    transform: rotate(12deg); filter: drop-shadow(0 8px 14px rgba(0,0,0,.25)); animation: bob 3.2s ease-in-out infinite; }
+  .lay-top .sticker { top: auto; bottom: 7cqh; }
+  .has-sticker:not(.lay-top):not(.lay-center) .content > .kicker:first-child,
+  .has-sticker:not(.lay-top):not(.lay-center) .content > .spacer:first-child + .kicker { padding-right: 26cqw; }
+  .lay-center.has-sticker .content { padding-top: 10cqh; }
+  @keyframes bob { 50% { transform: rotate(4deg) translateY(-8px) scale(1.04); } }
+
+  /* type */
+  .kicker { font: 800 3.6cqw/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
+  .big { font-family: var(--display); font-size: 27cqw; font-weight: 800; line-height: .88; letter-spacing: -.045em;
+    font-variation-settings: "opsz" 96; position: relative; }
+  .big.md { font-size: 17cqw; }
+  .big.sm { font-size: 12.5cqw; line-height: .95; letter-spacing: -.035em; }
+  .quote { font-family: var(--display); font-size: 8.5cqw; font-weight: 750; line-height: 1.02; letter-spacing: -.03em; }
+  .quote.long { font-size: 7cqw; }
+  .hours.tall { height: 22cqh; }
+  .callouts { display: flex; flex-direction: column; gap: 1.2cqh; }
+  .callouts div { font: 700 4.8cqw/1.15 var(--display); }
+  .score { display: grid; grid-template-columns: 1fr auto auto; gap: 1.6cqh 6cqw; align-items: baseline; }
+  .score .h { font-size: max(11px, 3.2cqw); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .75; text-align: right; }
+  .score .lab { font: 700 5.2cqw/1.1 var(--display); }
+  .score .num { font: 800 8cqw/1 var(--display); text-align: right; letter-spacing: -.03em; }
+  .score .lose { opacity: .4; }
+  .award { display: flex; flex-direction: column; gap: .6cqh; }
+  .award + .award { margin-top: 3.5cqh; }
+  .roast-line + .roast-line { margin-top: 3cqh; }
+  .award .who { font: 800 3.4cqw/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+  .award .q { font: 750 6cqw/1.05 var(--display); letter-spacing: -.02em; }
+  .award .cap { font-size: max(12px, 3.5cqw); opacity: .85; }
+  .roast-line { font: 700 5.6cqw/1.18 var(--display); }
+  .big.hero { white-space: nowrap; font-stretch: 80%; line-height: .82; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+  .echo::before { content: attr(data-text); position: absolute; left: .05em; top: .05em; z-index: -1; color: transparent;
+    -webkit-text-stroke: 2px currentColor; opacity: .45; pointer-events: none; white-space: nowrap; }
+  .unit { font: 750 7.6cqw/1.05 var(--display); letter-spacing: -.02em; font-variation-settings: "opsz" 48; }
+  .caption { font-size: max(15px, 4.3cqw); font-weight: 600; line-height: 1.35; opacity: .92; max-width: 34ch; }
+  .fine { font-size: max(11px, 3cqw); font-weight: 600; opacity: .7; line-height: 1.4; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fact { display: flex; flex-direction: column; align-items: center; gap: 1cqh; }
+  .fact.second { margin-top: 5cqh; padding-top: 4cqh; border-top: 2px solid rgba(127,127,127,.35); width: 100%; }
+  .fact-k { font-size: max(12px, 3.6cqw); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
+  .traits { display: flex; flex-direction: column; gap: 2.2cqh; margin: 3cqh 0; width: 100%; }
+  .trait { font-family: var(--display); font-weight: 800; font-size: max(22px, 7.5cqw); line-height: 1.05;
+           padding: 2.2cqh 4cqw; border-radius: 18px; background: rgba(255,255,255,.12); }
+  .award.funniest { margin-top: 5cqw; padding-top: 4cqw; border-top: 2px solid currentColor; border-top-color: rgba(0,0,0,.18); }
+  .player { width: 100%; margin: 4px 0 2px; }
+  .player .track { height: 6px; border-radius: 3px; background: rgba(0,0,0,.18); overflow: hidden; }
+  .player .fill { height: 100%; width: 62%; background: currentColor; border-radius: 3px; }
+  .player .times { display: flex; justify-content: space-between; font-size: max(11px, 3cqw); font-weight: 700; opacity: .75; margin-top: 6px; }
+  .player .controls { font-size: max(20px, 7cqw); letter-spacing: .3em; margin-top: 6px; }
+  .credits { font-size: max(12px, 3.6cqw); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
+  .chip { padding: 8px 13px; border-radius: 999px; font-size: max(12px, 3.4cqw); font-weight: 700; background: rgba(255,255,255,.22); }
+  .chip b { font-family: var(--display); font-weight: 800; margin-right: 4px; }
+  .dark .chip { background: rgba(0,0,0,.12); }
+
+  .rise { opacity: 0; transform: translateY(26px); }
+  .active .rise { animation: rise .7s var(--ease) forwards; }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  .pop { opacity: 0; transform: scale(.6) rotate(-6deg); }
+  .active .pop { animation: pop .8s cubic-bezier(.2,1.6,.4,1) forwards; }
+  @keyframes pop { to { opacity: 1; transform: none; } }
+
+  .list { display: flex; flex-direction: column; gap: 1.6cqh; }
+  .row { display: flex; align-items: baseline; gap: 3.5cqw; }
+  .row .n { font: 800 8.5cqw/1 var(--display); width: 9cqw; letter-spacing: -.04em; opacity: .9; }
+  .row .label { font: 700 5.4cqw/1.12 var(--display); flex: 1; min-width: 0; letter-spacing: -.01em; }
+  .row .label .main { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; }
+  .row .label .sub { display: block; font-size: max(11px, 3.1cqw); font-weight: 600; opacity: .7;
+    margin-top: .4cqh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
+  .row .label.long { font-size: 4.6cqw; }
+  .row .label.xlong { font-size: 4cqw; }
+  .row .label.long .main, .row .label.xlong .main { -webkit-line-clamp: 3; }
+  .row .v { font-size: max(12px, 3.5cqw); font-weight: 700; opacity: .75; white-space: nowrap; }
+  .list.first .row:first-child .label { font-size: 8cqw; }
+  .list.first .row:first-child .label.long { font-size: 6cqw; }
+  .list.first .row:first-child .label.xlong { font-size: 4.8cqw; }
+  .list.first .row:first-child .n { font-size: 12cqw; }
+
+  .bars { display: flex; flex-direction: column; gap: 1.5cqh; }
+  .bar .top { display: flex; justify-content: space-between; gap: 3cqw; font: 700 4.2cqw/1.2 var(--display); margin-bottom: 6px; }
+  .bar .top span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .top span:last-child { flex: none; }
+  .bar .track { height: 14px; border-radius: 999px; background: rgba(255,255,255,.2); overflow: hidden; }
+  .dark .bar .track { background: rgba(0,0,0,.12); }
+  .bar .fill { height: 100%; width: 0; border-radius: 999px; transition: width 1.2s var(--ease); }
+
+  .hours { display: flex; align-items: flex-end; gap: 3px; height: 16cqh; }
+  .hours div { flex: 1; border-radius: 4px 4px 2px 2px; height: 0; transition: height 1s var(--ease); }
+  .hours-axis { display: flex; justify-content: space-between; font-size: max(10px, 2.8cqw); font-weight: 800; opacity: .7; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.8cqh 4cqw; }
+  .grid .cell .lbl { font-size: max(10px, 2.8cqw); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .65; }
+  .grid .cell .val { font: 800 6.8cqw/1.05 var(--display); letter-spacing: -.03em; margin-top: 2px; }
+  .grid .cell.wide { grid-column: 1 / -1; }
+  .grid .cell.wide .val { font-size: 9cqw; }
+
+  .versus { display: flex; flex-direction: column; gap: 1.2cqh; }
+  .versus .then { opacity: .6; text-decoration: line-through; text-decoration-thickness: 3px; }
+
+  .tap { position: absolute; inset: 0; z-index: 10; display: flex; }
+  .tap .l { width: 32%; } .tap .r { flex: 1; }
+  .hint { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; font: 800 12px/1 var(--display);
+    letter-spacing: .1em; text-transform: uppercase; opacity: .6; z-index: 3; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .replay { align-self: flex-start; margin-top: 6px; padding: 10px 16px; border-radius: 999px;
+    font: 800 14px/1 var(--display); background: #fff; color: #111; }
+  @media (prefers-reduced-motion: reduce) {
+    .shape, .band, .sticker { animation: none; } .active .rise, .active .pop { animation-duration: .01s; } .card { transition: none; } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="progress" id="progress"></div>
+  <div class="topbar"><span id="brand"></span><button id="pause" aria-label="Pause">❚❚</button></div>
+  <div id="cards"></div>
+  <div class="tap"><div class="l" id="tapL"></div><div class="r" id="tapR"></div></div>
+</div>
+<script id="wrapped-data" type="application/json">__WRAPPED_DATA__</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("wrapped-data").textContent);
+  var S = D.stats || {}, I = D.insights || {}, SAFE = !!D.share_safe;
+  var YEAR = S.year || new Date().getFullYear();
+  // Data tier from collect.py: "none" | "light" | "medium" | "full". With too little data the page shows
+  // basic counts only (cards marked basic) and nothing inferred.
+  var TIER = S.data_tier || "full", NONE = TIER === "none", LIGHT = NONE || TIER === "light";
+
+  // ---------- themes: [background, text colour, shape A, shape B, dark text?]
+  var T = {
+    grape:     ["linear-gradient(160deg,#3a0ca3,#7209b7 60%,#b5179e)", "#fff", "#f72585", "#4cc9f0", false],
+    sunset:    ["linear-gradient(165deg,#ff5f6d,#ffc371)", "#1a0b2e", "#1a0b2e", "#ffffff", true],
+    ocean:     ["linear-gradient(170deg,#0b132b,#1c2541 55%,#3a506b)", "#fff", "#5bc0be", "#ffd166", false],
+    lemon:     ["#ffe74c", "#241e4e", "#ff5964", "#38618c", true],
+    bubblegum: ["linear-gradient(160deg,#ffafcc,#ffc8dd)", "#3d0066", "#a2d2ff", "#ff006e", true],
+    tangerine: ["linear-gradient(160deg,#ff7b00,#ff9e00)", "#1b1b1e", "#6a00f4", "#ffd000", true],
+    teal:      ["linear-gradient(165deg,#00a896,#028090)", "#fff", "#ff4d6d", "#fff3b0", false],
+    ink:       ["linear-gradient(170deg,#121016,#24182e)", "#fff", "#ff4d6d", "#ffd166", false]
+  };
+  var ROTATION = ["sunset", "ocean", "lemon", "tangerine", "bubblegum", "teal", "grape"];
+
+  // ---------- helpers (all text goes in via textContent)
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function fmt(n, d) {
+    if (n === null || n === undefined || isNaN(n)) return "–";
+    return Number(n).toLocaleString(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+  }
+  function counter(value, cls, opts) {
+    opts = opts || {};
+    var e = el("div", cls, (opts.prefix || "") + "0" + (opts.suffix || ""));
+    e.dataset.count = value; e.dataset.dec = opts.dec || 0;
+    e.dataset.prefix = opts.prefix || ""; e.dataset.suffix = opts.suffix || "";
+    e.dataset.final = (opts.prefix || "") + fmt(value, opts.dec || 0) + (opts.suffix || "");
+    return e;
+  }
+  function chip(num, label) { var c = el("span", "chip"); c.append(el("b", "", num), document.createTextNode(label)); return c; }
+  function hourLabel(h) { if (h === null || h === undefined) return "–"; var s = h < 12 ? "am" : "pm"; var x = h % 12 || 12; return x + s; }
+  function dateLabel(iso) {
+    if (!iso) return "–";
+    var d = new Date(iso.length <= 10 ? iso + "T12:00:00" : iso);
+    return d.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  }
+  function shortDate(iso) {
+    if (!iso) return "–";
+    var d = new Date(iso.length <= 10 ? iso + "T12:00:00" : iso);
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+  function timeLabel(iso) {
+    if (!iso) return "";
+    var m = iso.match(/T(\d{2}):(\d{2})/); if (!m) return "";
+    var h = +m[1]; return (h % 12 || 12) + ":" + m[2] + (h < 12 ? "am" : "pm");
+  }
+  function prettyModel(id) {
+    var t = String(id || "").replace(/^claude-/, "").replace(/-\d{8}$/, "").split("-");
+    var fam = t.filter(function (x) { return /^[a-z]+$/i.test(x); })[0] || id;
+    var nums = t.filter(function (x) { return /^\d+$/.test(x); });
+    return fam.charAt(0).toUpperCase() + fam.slice(1) + (nums.length ? " " + nums.join(".") : "");
+  }
+  // mcp__claude_ai_Claude_Docs__update -> "Claude Docs › update" (server names can hold "_")
+  function prettyTool(n) {
+    var m = /^mcp__(.+?)__(.+)$/.exec(n || "");
+    if (!m) return n;
+    var server = m[1].replace(/^claude_ai_/, "").replace(/^plugin_[^_]+_/, "").replace(/_/g, " ");
+    return server + " › " + m[2];
+  }
+  function censorLight(w) { return w ? w.replace(/^(.[^aeiou]*)[aeiou]/i, "$1*") : w; }
+  function censor(w) { return w && w.length > 2 ? w[0] + Array(w.length - 1).join("*") + w[w.length - 1] : w; }
+  function sum(arr) { return arr.reduce(function (a, b) { return a + b; }, 0); }
+  function pct(x) { return Math.round(x * 100) + "%"; }
+
+  // ---------- card registry
+  var cards = [];
+  function card(theme, build, opts) {
+    opts = opts || {};
+    if (LIGHT && !opts.basic) return;
+    cards.push({ theme: theme, build: build, opts: opts });
+  }
+  var rot = 0;
+  function next() { return ROTATION[rot++ % ROTATION.length]; }
+
+  function decorate(root, th, seed, calm) {
+    var c = T[th];
+    var r = function (i) { var x = Math.sin(seed * 9.13 + i * 4.7) * 10000; return x - Math.floor(x); };
+    var kinds = ["", "sq", "ring"];
+    for (var i = 0; i < 3; i++) {
+      var s = el("div", "shape " + kinds[Math.floor(r(i) * 3)]);
+      var size = 120 + Math.floor(r(i + 3) * 200);
+      s.style.width = s.style.height = size + "px";
+      s.style.left = (r(i + 6) * 100 - 25) + "%";
+      s.style.top = (i === 0 ? -8 : i === 1 ? 38 : 70) + r(i + 9) * 10 + "%";
+      var col = i % 2 ? c[3] : c[2];
+      s.style.background = col; s.style.borderColor = col;
+      s.style.opacity = (s.className.indexOf("ring") > -1 ? .5 : .28) * (calm ? .4 : 1);
+      s.style.animationDelay = (-r(i) * 9) + "s";
+      root.appendChild(s);
+    }
+  }
+  function band(root, text, top) {
+    var b = el("div", "band", Array(8).join(text + " · "));
+    b.style.top = top; root.appendChild(b);
+  }
+  function delay(nodes) {
+    nodes.forEach(function (n, i) {
+      if (n && n.classList) { if (!n.classList.contains("pop")) n.classList.add("rise"); n.style.animationDelay = (0.12 + i * 0.13) + "s"; }
+    });
+  }
+  function put(c, nodes) { // append non-null nodes and stagger them in
+    var list = nodes.filter(Boolean);
+    c.content.append.apply(c.content, list);
+    delay(list.filter(function (n) { return !n.classList.contains("spacer"); }));
+  }
+
+  // A hero card: one giant number, a unit line, a punchline and optional chips.
+  function hero(theme, o) {
+    card(theme, function (c) {
+      var big = counter(o.value, "big hero echo fit pop", { dec: o.dec, prefix: o.prefix, suffix: o.suffix });
+      put(c, [el("div", "kicker", o.kicker), el("div", "spacer"), big,
+        o.unit ? el("div", "unit", o.unit) : null,
+        o.caption ? el("div", "caption", o.caption) : null,
+        o.chips && o.chips.length ? (function () { var w = el("div", "chips"); o.chips.forEach(function (x) { w.append(x); }); return w; })() : null,
+        o.fine ? el("div", "fine", o.fine) : null]);
+    }, { layout: "hero", sticker: o.sticker, basic: o.basic });
+  }
+
+  // ---------- data shortcuts
+  var codeP = (S.sources && S.sources.claude_code && S.sources.claude_code.prompts) || 0;
+  var chatP = (S.sources && S.sources.claude_app && S.sources.claude_app.prompts) || 0;
+  var M = S.manners || {}, P = S.pushback || {}, C = S.api_cost_usd || {}, H = S.habits || {};
+  var setupCode = (S.setup && S.setup.claude_code) || null, setupApp = (S.setup && S.setup.claude_app) || null;
+  var name = D.name ? D.name : "";
+  var DEV = S.audience ? S.audience === "dev" : codeP >= 20;   // wording adapts for non-developers
+  var W = S.wins || {};
+
+  function fallbackPersona() {
+    var h = S.peak_hour, ts = S.tool_style || {};
+    var time = h === null || h === undefined ? "Steady" : h >= 21 || h < 4 ? "Midnight" : h < 9 ? "Dawn" : h < 17 ? "Daylight" : "Twilight";
+    var role = ts.edit > .25 ? "Builder" : ts.read_search > .35 ? "Detective" : ts.web > .15 ? "Researcher" :
+      (P.challenges || 0) > (P.rubber_stamps || 0) ? "Sceptic" : "Collaborator";
+    return { name: "The " + time + " " + role, tagline: "Based on when you showed up and what you asked for.", description: "", traits: [] };
+  }
+  var persona = (I.personality && I.personality.name) ? I.personality : fallbackPersona();
+
+  // =========================================================== CARDS
+  // Intro
+  card("grape", function (c) {
+    band(c.root, String(YEAR), "14%"); band(c.root, String(YEAR), "72%");
+    var big = el("div", "big hero echo fit pop", String(YEAR)); big.dataset.final = String(YEAR); big.dataset.text = String(YEAR);
+    put(c, [el("div", "kicker", name ? name + ", it’s here" : "It’s here"), big,
+      el("div", "unit", "Your year with Claude"),
+      el("div", "caption", DEV ? "Every prompt, every “it works on my machine”, every “actually, wait…”. Let’s see the damage."
+        : "Every question, every draft, every “actually, wait…”. Let’s see the damage.")]);
+    c.root.appendChild(el("div", "hint", "Tap to continue"));
+  }, { layout: "center", basic: true });
+
+  // Days
+  if (S.days_active) hero(next(), {
+    kicker: "We hung out on", value: S.days_active, unit: "different days",
+    caption: "That’s " + pct(S.days_active / 365) + " of the year. " +
+      (S.days_active / 365 > .5 ? "Honestly, we should get matching jackets." : S.days_active / 365 > .25 ? "Committed, but not clingy. Healthy." : "Low-key. We respect the boundaries.") +
+      (S.first_prompt_at ? " It all started on " + dateLabel(S.first_prompt_at) + " at " + timeLabel(S.first_prompt_at) + "." : ""),
+    sticker: "📅", basic: true });
+
+  // Hours
+  if (S.hours_active) card(next(), function (c) {
+    var h = S.hours_active, mins = h < 1;
+    var eq = h >= 16 ? "That’s about " + fmt(h / 8) + " full workdays. Your manager doesn’t need the breakdown." :
+      h >= 3.5 ? "That’s about " + fmt(h * 60 / 110) + " movies’ worth. Better plot, too." :
+      h >= 1 ? "About one very long lunch." : "Barely enough time to boil the kettle.";
+    put(c, [el("div", "kicker", "Active time together"), counter(mins ? Math.max(1, Math.round(h * 60)) : h, "big", { dec: !mins && h < 10 ? 1 : 0, prefix: "~" }),
+      el("div", "unit", mins ? "minutes of back-and-forth" : "hours of back-and-forth"), el("div", "caption", eq),
+      el("div", "fine", "Counted from message timestamps. Gaps over 15 minutes don’t count."), el("div", "spacer")]);
+  }, { layout: "top", sticker: "⏳", basic: true });
+
+  // Volume
+  if (S.prompts) card(next(), function (c) {
+    var chips = el("div", "chips");
+    chips.append(chip(fmt(S.sessions), "sessions"));
+    if (S.questions_asked) chips.append(chip(fmt(S.questions_asked), "questions"));
+    if (codeP && chatP) chips.append(chip(pct(codeP / S.prompts), "in Claude Code"));
+    var big = counter(S.prompts, "big hero echo fit pop");
+    put(c, [el("div", "kicker", "You sent"), big, el("div", "unit", "prompts"),
+      el("div", "caption", "About " + fmt(S.prompts / Math.max(S.sessions, 1)) + " per session. " +
+        (S.prompts / Math.max(S.sessions, 1) >= 5 ? "You do like a chat." : "Short and sweet. Efficient, or commitment issues?")), chips]);
+  }, { layout: "center", basic: true });
+
+  // Rhythm
+  if (S.by_hour && sum(S.by_hour) >= 10) card(next(), function (c) {
+    var h = S.peak_hour;
+    var label = h >= 21 || h < 4 ? "Night owl" : h < 9 ? "Early bird" : h < 12 ? "Morning person" : h < 17 ? "Nine-to-fiver" : "Evening shift";
+    var max = Math.max.apply(null, S.by_hour);
+    var chart = el("div", "hours");
+    S.by_hour.forEach(function (v, i) {
+      var bar = el("div"); bar.dataset.h = Math.max(3, Math.round(v / max * 100));
+      bar.style.background = T[c.theme][1]; if (i !== h) bar.style.opacity = ".35";
+      chart.appendChild(bar);
+    });
+    var axis = el("div", "hours-axis"); ["12am", "6am", "12pm", "6pm", "11pm"].forEach(function (t) { axis.append(el("span", "", t)); });
+    var wd = S.by_weekday || {}, topDay = Object.keys(wd).sort(function (a, b) { return wd[b] - wd[a]; })[0];
+    // Late nights, Esc presses and weekends live here as chips (no card of their own).
+    var nc = el("div", "chips");
+    if (H.after_midnight) nc.append(chip(fmt(H.after_midnight), "after midnight"));
+    if (H.interrupts) nc.append(chip(fmt(H.interrupts), "Esc presses"));
+    if (H.weekend_share) nc.append(chip(pct(H.weekend_share), "on weekends"));
+    if (H.christmas_day) nc.append(chip(fmt(H.christmas_day), "on Christmas Day"));
+    if (H.new_years_day) nc.append(chip(fmt(H.new_years_day), "on New Year’s Day"));
+    put(c, [el("div", "kicker", "Your peak hour"), el("div", "big", hourLabel(h)), el("div", "unit", label),
+      el("div", "spacer"), chart, axis, topDay ? el("div", "caption", topDay + "s were your busiest day. " +
+        ({ Monday: "Of course they were.", Friday: "Bold. Very bold.", Saturday: "Do you… have hobbies?", Sunday: "Do you… have hobbies?" }[topDay] || "Midweek momentum.")) : null,
+      nc.childNodes.length ? nc : null]);
+  }, { layout: "bottom", basic: true, sticker: (function (h) { return h >= 21 || h < 4 ? "🦉" : h < 9 ? "🐦" : "☀️"; })(S.peak_hour) });
+
+  // Too little data: say so (with love) instead of inventing anything.
+  if (NONE) card("ink", function (c) {
+    var noSources = !(S.sources && ((S.sources.claude_code || {}).files_scanned || (S.sources.claude_app || {}).conversations_in_export));
+    put(c, [el("div", "kicker", "Well, this is awkward"), el("div", "big pop", "0"), el("div", "unit", "chats found for " + YEAR),
+      el("div", "caption", noSources ? "No Claude Code logs and no Claude app export. If you use the app, add your data export and run this again. We promise it’s worth it."
+        : "Either you’re brand new, or you’ve been seeing other AIs. Either way: hi! Come back next year.")]);
+  }, { layout: "center", sticker: "👀", basic: true, last: true });
+  else if (LIGHT) hero("ink", { kicker: "Wait, is that it?", value: S.prompts, unit: S.prompts === 1 ? "prompt. In the whole year." : "prompts. In the whole year.",
+    caption: "Are you… working? Seeing another AI? We’re not angry, just curious. Use Claude a bit more and next year’s recap will be properly embarrassing.",
+    fine: "Too little data for themes, personality or the fun stuff, so we’re not making any of it up.", sticker: "🤨", basic: true });
+
+  // Records
+  if (S.longest_streak && S.longest_streak.days) {
+    var recChips = [];
+    if (S.busiest_day) recChips.push(chip(fmt(S.busiest_day.prompts), "prompts on " + shortDate(S.busiest_day.date)));
+    if (S.longest_session && S.longest_session.hours >= 0.5) recChips.push(chip(fmt(S.longest_session.hours, 1) + "h", "longest session"));
+    hero(next(), { kicker: "Longest streak", value: S.longest_streak.days, unit: "days in a row",
+      caption: dateLabel(S.longest_streak.from) + " to " + dateLabel(S.longest_streak.to) + ". " +
+        (S.longest_streak.days >= 10 ? "Not one day off. Respect. Also, go outside." : S.longest_streak.days >= 4 ? "Consistent. We love to see it." : "Consistency is a journey."),
+      chips: recChips, sticker: "🔥" });
+  }
+
+  // Relationship timeline: prompts per month, with the busiest and quietest months called out.
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var mv = MONTHS.map(function (m) { return (S.by_month || {})[m] || 0; });
+  var mFirst = -1, mLast = -1;
+  mv.forEach(function (v, i) { if (v > 0) { if (mFirst < 0) mFirst = i; mLast = i; } });
+  if (!S.timeline_hidden && mFirst >= 0 && mLast - mFirst >= 2) card(next(), function (c) {
+    // The first and last active months are usually partial (you started, or the year isn't
+    // over), so leave them out when picking the quietest month if there's room to.
+    var busy = mFirst, qFrom = mLast - mFirst >= 3 ? mFirst + 1 : mFirst, qTo = mLast - mFirst >= 3 ? mLast - 1 : mLast, quiet = qFrom;
+    for (var i = mFirst; i <= mLast; i++) { if (mv[i] > mv[busy]) busy = i; }
+    for (var j = qFrom; j <= qTo; j++) { if (mv[j] < mv[quiet]) quiet = j; }
+    var mx = mv[busy] || 1, chart = el("div", "hours tall"), bars = [];
+    mv.forEach(function (v, i) {
+      var b = el("div"); b.dataset.h = v ? Math.max(3, Math.round(v / mx * 100)) : 0;
+      b.style.background = T[c.theme][1]; if (i !== busy && i !== quiet) b.style.opacity = ".5";
+      chart.appendChild(b); bars.push(b);
+    });
+    var axis = el("div", "hours-axis"); MONTHS.forEach(function (m) { axis.append(el("span", "", m[0])); });
+    var calls = el("div", "callouts"), dramatic = mv[quiet] * 5 <= mv[busy];
+    if (dramatic) {
+      calls.append(el("div", "", "📈 " + MONTH_NAMES[busy] + ": " + fmt(mv[busy]) + " prompts. Things got intense."));
+      calls.append(el("div", "", "💤 " + MONTH_NAMES[quiet] + ": " + (mv[quiet] ? fmt(mv[quiet]) + " prompts. You and Claude were on a break." : "nothing. Total ghosting.")));
+    } else {
+      calls.append(el("div", "", "📈 Peak: " + MONTH_NAMES[busy] + ", " + fmt(mv[busy]) + " prompts."));
+      calls.append(el("div", "", "Steady all year. A very healthy relationship."));
+    }
+    put(c, [el("div", "kicker", "Our relationship timeline"), el("div", "unit", "Prompts, month by month"), chart, axis, calls]);
+  }, { layout: "bottom", sticker: "💞" });
+
+  // Shipped it (wins)
+  (function () {
+    var chips = [], o;
+    if (DEV && (W.prs_opened || W.commits || W.files_created || W.files_changed)) {
+      if (W.prs_opened) o = { value: W.prs_opened, unit: "pull requests Claude opened", caption: "Look at you, actually shipping. Reviewers everywhere felt a disturbance." };
+      else if (W.commits) o = { value: W.commits, unit: "commits Claude made for you", caption: "Committed. Emotionally and in git." };
+      else o = { value: W.files_changed || W.files_created, unit: "files Claude changed for you", caption: "Something from nothing. Very Genesis of you." };
+      if (W.prs_opened && W.commits) chips.push(chip(fmt(W.commits), "commits"));
+      if (W.test_runs) chips.push(chip(fmt(W.test_runs), "test runs"));
+      // One number for files: each file counted once, whether Claude wrote it or edited it.
+      var filesN = W.files_changed || W.files_created;
+      if (filesN && (W.prs_opened || W.commits)) chips.push(chip(fmt(filesN), "files changed"));
+      if (W.artefacts) chips.push(chip(fmt(W.artefacts), "artefacts"));
+    } else if (W.artefacts || (W.messages_drafted || 0) >= 5) {
+      if (W.artefacts) o = { value: W.artefacts, unit: "artefacts made", caption: "Docs, decks and things you can actually point at. Tangible output!" };
+      else o = { value: W.messages_drafted, unit: "messages drafted for actual humans", caption: "Claude wrote it, you hit send, everyone thought you were very organised." };
+      if (W.artefacts && W.messages_drafted) chips.push(chip(fmt(W.messages_drafted), "messages drafted"));
+    }
+    if (!o) return;
+    o.kicker = "Claude shipped it"; o.chips = chips; o.sticker = "🚀";
+    // Counted from Claude's own tool calls, so only as far back as the session logs go.
+    var dw = S.detail_window || {};
+    o.fine = "Only what Claude did itself: commits and test runs it ran, files it wrote or edited (including through shell commands, scratch files and output dumps; spotted from the commands, so roughly), artefacts it made. Each file and artefact counted once." +
+      (dw.from && dw.full_year === false ? " Claude Code since " + dateLabel(dw.from) + " (it deletes older logs)" +
+        (chatP > 0 && W.artefacts ? "; app chat artefacts all year." : ".") : "");
+    hero("teal", o);
+  })();
+
+  // Lists
+  function listCard(kicker, title, items, theme, opts) {
+    opts = opts || {};
+    card(theme, function (c) {
+      var list = el("div", "list first"), rows = [];
+      items.slice(0, 5).forEach(function (it, i) {
+        // Long names shrink rather than get cut off; an optional sub line (e.g. the project
+        // an area belongs to) sits underneath in small text.
+        // A single long word (data_pipeline_v2) also shrinks, and may break after _ - / .
+        var name = it.name || "", len = name.length;
+        var word = Math.max.apply(null, name.split(/\s+/).map(function (w) { return w.length; }));
+        var lab = el("span", "label" + (len > 40 || word > 18 ? " xlong" : len > 22 || word > 11 ? " long" : ""));
+        lab.append(el("span", "main", name.replace(/([_\-\/.])/g, "$1\u200b")));
+        if (it.sub) lab.append(el("span", "sub", it.sub));
+        var r = el("div", "row"); r.append(el("span", "n", it.n || (i + 1)), lab, el("span", "v", it.v || ""));
+        list.appendChild(r); rows.push(r);
+      });
+      var nodes = [el("div", "kicker", kicker), el("div", "unit", title)];
+      if (opts.layout !== "top") nodes.unshift(el("div", "spacer"));
+      c.content.append.apply(c.content, nodes.concat([list]));
+      if (opts.caption) c.content.append(el("div", "caption", opts.caption));
+      if (opts.fine) c.content.append(el("div", "fine", opts.fine));
+      (opts.after || []).forEach(function (n) { c.content.append(n); });
+      if (opts.layout === "top") c.content.append(el("div", "spacer"));
+      delay(Array.prototype.filter.call(c.content.children, function (n) { return !n.classList.contains("spacer") && n !== list; }).concat(rows));
+    }, { layout: opts.layout || "bottom", sticker: opts.sticker });
+  }
+
+  // Themes
+  if ((I.themes || []).length) card(next(), function (c) {
+    var list = el("div", "list"), rows = [];
+    I.themes.forEach(function (t, i) {
+      var r = el("div", "row"); r.append(el("span", "n", t.emoji || (i + 1)), el("span", "label", t.name), el("span", "v", t.share ? pct(t.share) : ""));
+      list.appendChild(r); rows.push(r);
+    });
+    c.content.append(el("div", "kicker", "Your top genre"), el("div", "big sm", I.headline_theme || I.themes[0].name), el("div", "spacer"), el("div", "fine", "Top themes"), list);
+    delay(Array.prototype.slice.call(c.content.children).filter(function (n) { return n !== list && !n.classList.contains("spacer"); }).concat(rows));
+  }, { layout: "bottom" });
+
+  // Bars
+  function barCard(kicker, title, items, theme, opts) {
+    opts = opts || {};
+    card(theme, function (c) {
+      var bars = el("div", "bars"), rows = [];
+      var max = Math.max.apply(null, items.map(function (x) { return x.value; })) || 1;
+      items.forEach(function (it) {
+        var b = el("div", "bar"), top = el("div", "top"); top.append(el("span", "", it.name), el("span", "", it.label));
+        var tr = el("div", "track"), f = el("div", "fill"); f.dataset.w = Math.max(4, Math.round(it.value / max * 100)); f.style.background = T[theme][1];
+        tr.appendChild(f); b.append(top, tr); bars.appendChild(b); rows.push(b);
+      });
+      var head = [el("div", "kicker", kicker), opts.big ? el("div", "big sm", opts.big) : el("div", "unit", title)];
+      var tail = [];
+      if (opts.caption) tail.push(el("div", "caption", opts.caption));
+      if (opts.fine) tail.push(el("div", "fine", opts.fine));
+      var seq = opts.layout === "top" ? head.concat([bars], tail, [el("div", "spacer")]) : [el("div", "spacer")].concat(head, [bars], tail);
+      c.content.append.apply(c.content, seq);
+      delay(head.concat(rows, tail));
+    }, { layout: opts.layout || "bottom", sticker: opts.sticker });
+  }
+  if ((I.work_kinds || []).length) barCard("What we actually did", "Kinds of work",
+    I.work_kinds.map(function (w) { return { name: (w.emoji ? w.emoji + " " : "") + w.name, value: w.share || 0, label: w.share ? pct(w.share) : "" }; }), next(), { layout: "top" });
+
+  // Top asks
+  // Work vibe
+  var WS = S.work_signals, WV = I.work_vibe || {};
+  if (WS && S.prompts >= 30) (function () {
+    var sig = [
+      { key: "maker", name: "Hands-on making", v: WS.hands_on_rate || 0, w: 1 },
+      { key: "strategist", name: "Planning & strategy", v: WS.strategy_rate || 0, w: 2.5 },
+      { key: "connector", name: "Comms & updates", v: WS.comms_rate || 0, w: 2.5 },
+      { key: "lead", name: "People & team", v: WS.people_rate || 0, w: 4 },
+      { key: "orchestrator", name: "Delegating to agents", v: WS.delegation || 0, w: 3 }
+    ];
+    sig.forEach(function (x) { x.score = Math.min(1, x.v * x.w); });
+    var names = { maker: "The Maker", strategist: "The Strategist", connector: "The Connector", lead: "The Team Lead", orchestrator: "The Orchestrator" };
+    var best = sig.slice().sort(function (a, b) { return b.score - a.score; })[0];
+    var solo = (WS.we_share || 0) < 0.15;
+    var vibe = WV.name || (best.score > 0.05 ? names[best.key] : "The Generalist") + (solo && best.key !== "lead" ? " (solo edition)" : "");
+    var items = (WV.mix || []).length ? WV.mix.map(function (m) { return { name: m.name, value: m.share, label: pct(m.share) }; })
+      : sig.map(function (x) { return { name: x.name, value: x.score, label: "" }; });
+    var line = WV.line || ("You said “we” " + pct(WS.we_share || 0) + " of the time and “I” the rest. " +
+      (solo ? "A lone wolf." : (WS.we_share || 0) > 0.35 ? "Team player energy." : "Part solo, part squad."));
+    barCard("Your work vibe", "", items, next(), { big: vibe, caption: line, fine: "How you used Claude, not a verdict on how you work.", sticker: "🧭" });
+  })();
+
+  // Claude's side (tools, skills, catchphrases, cost) comes from Claude Code session logs,
+  // which may not reach back to January. Then the page shows shares and a "since" note.
+  var DW = S.detail_window || {}, PART = DW.from && DW.full_year === false;
+  // Cards that mix both sources say so: app chats cover the whole year, Claude Code only
+  // since its oldest surviving log. Code-only cards just give the date.
+  var codeSince = PART ? "Claude Code since " + dateLabel(DW.from) + " (it deletes older logs)" : "";
+  var sinceNote = !PART ? "" : chatP > 0 ? "App chats: all year. " + codeSince + "." : "Since " + dateLabel(DW.from) + ": Claude Code deletes older logs.";
+  var codeOnlyNote = PART ? codeSince.charAt(0).toUpperCase() + codeSince.slice(1) + "." : "";
+
+  // Skills & tools
+  var skillItems = (S.skills_used || []).length ? S.skills_used : (S.commands_used || []);
+  var skillsFromLogs = (S.skills_used || []).length > 0;
+  if (skillItems.length) listCard("Heavy rotation", "Your top skills", skillItems.map(function (s) { return { name: s.name, v: fmt(s.count) + "×" }; }), next(),
+    { layout: "top", sticker: "✨", caption: "Taught Claude once, reused forever. Lazy in the best possible way.",
+      fine: skillsFromLogs ? codeOnlyNote : "" });
+  var toolTotal = S.tools_total || sum((S.tools_used || []).map(function (t) { return t.count; })) || 1;
+  if ((S.tools_used || []).length) barCard("Claude’s toolbox", PART ? "Share of Claude’s tool calls" : "Most-used tools",
+    S.tools_used.slice(0, 6).map(function (t) { return { name: prettyTool(t.name), value: t.count, label: PART ? pct(t.count / toolTotal) : fmt(t.count) }; }), next(),
+    { caption: "Claude was very busy while you made a coffee.",
+      fine: ((S.models || []).length ? "Mostly " + prettyModel(S.models[0].name) + " (" + pct(S.models[0].count / sum(S.models.map(function (m) { return m.count; }))) + " of replies). " : "") + sinceNote });
+
+  // Manners: only for stats without Claude's side; otherwise the scoreboard covers it.
+  if (S.prompts && !S.claude_manners) {
+    var rate = (M.please_rate || 0) + (M.thanks_rate || 0);
+    var verdict = rate > .25 ? "Impeccably polite. When the robots take over, you’re on the nice list." :
+      rate > .08 ? "Polite when it counts. Claude noticed." : (M.swears || 0) > (M.please || 0) ? "More swears than pleases. Honest, at least." : "Straight to business. Pleasantries are for people with time.";
+    var mChips = [chip(fmt(M.thanks || 0), "thank-yous"), chip(fmt(M.swears || 0), "swears" + (M.top_swear && !SAFE ? " (fave: " + censor(M.top_swear) + ")" : ""))];
+    hero("bubblegum", { kicker: "Manners check", value: M.please || 0, unit: "times you said please", caption: verdict, chips: mChips, sticker: "🙏" });
+  }
+
+  // Politeness scoreboard: you vs Claude. Apologies and nice words count for you, swears against.
+  var CM = S.claude_manners;
+  var SY = S.scoreboard_you;   // your side over the same dates as Claude's, when logs are partial
+  if (CM && S.prompts >= 30) card(next(), function (c) {
+    var rows = SY ? [["Apologies", SY.sorry || 0, CM.apologies || 0, true],
+                     ["Nice words", SY.nice || 0, CM.compliments || 0, true],
+                     ["Swears", SY.swears || 0, CM.swears || 0, false]]
+                  : [["Apologies", M.sorry || 0, CM.apologies || 0, true],
+                     ["Nice words", (M.please || 0) + (M.thanks || 0), CM.compliments || 0, true],
+                     ["Swears", M.swears || 0, CM.swears || 0, false]];
+    var g = el("div", "score"), you = 0, cl = 0;
+    g.append(el("span", ""), el("span", "h", "You"), el("span", "h", "Claude"));
+    rows.forEach(function (r) {
+      var youWin = r[3] ? r[1] > r[2] : r[1] < r[2], tie = r[1] === r[2];
+      if (!tie) { if (youWin) you++; else cl++; }
+      g.append(el("span", "lab", r[0]), el("span", "num" + (!tie && !youWin ? " lose" : ""), fmt(r[1])),
+        el("span", "num" + (!tie && youWin ? " lose" : ""), fmt(r[2])));
+    });
+    var verdict = you > cl ? "You win on manners. Claude is taking notes." :
+      cl > you ? "Claude wins on manners. It had an unfair advantage: no deadlines." : "A draw. Mutual respect, mostly.";
+    put(c, [el("div", "kicker", "Politeness scoreboard"), el("div", "unit", "You vs Claude"), g,
+      el("div", "caption", verdict),
+      el("div", "fine", "Nice words: your pleases and thank-yous vs Claude’s “good catch”, “great question” and “perfect!”." +
+        (SY ? " Both sides over the same stretch: " + (chatP > 0 ? "app chats all year, " + codeSince + "." : codeSince + ".") : ""))]);
+  }, { layout: "center", sticker: "🎩" });
+
+  // Swear jar: per-word breakdown, lightly censored. Never in the share-safe page.
+  var SW = M.swear_words || [];
+  var swTotal = M.swear_total || sum(SW.map(function (w) { return w.count; }));
+  if (!SAFE && SW.length >= 2 && swTotal >= 5) {
+    var swTop = SW[0];
+    var swCap = "At $2 a swear, you owe the jar $" + fmt(swTotal * 2) + ". " +
+      (swTop.count * 2 > swTotal ? "Loyal to " + censorLight(swTop.name) + ", and it shows." :
+       SW.length >= 6 ? "A rich and varied vocabulary. Your English teacher would be proud. Ish." :
+       "A small but carefully chosen selection.");
+    barCard("The swear jar", "Your swear breakdown",
+      SW.slice(0, 8).map(function (w) { return { name: censorLight(w.name), value: w.count, label: fmt(w.count) + "×" }; }), next(),
+      { caption: swCap, sticker: "🤬" });
+  }
+
+  // Push-back
+  if (S.prompts) {
+    var ch = P.challenges || 0, rs = P.rubber_stamps || 0, cor = P.corrections || 0;
+    var questioner = ch >= rs;
+    var pbVerdict = ch > rs * 1.5 ? "You question everything. Claude had to earn every answer, and honestly, good." :
+      rs > ch * 1.5 ? "Big trust energy. Maybe ask “why?” a bit more in " + (YEAR + 1) + "." : "A healthy mix of trust and push-back. Therapist-approved.";
+    hero(next(), {
+      kicker: "Did you keep Claude honest?", value: questioner ? ch : rs,
+      unit: questioner ? "times you asked “why?” or “are you sure?”" : "straight “yes, do it” replies",
+      caption: pbVerdict,
+      chips: [chip(fmt(cor), "corrections"), chip(fmt(questioner ? rs : ch), questioner ? "“yes, do it”s" : "challenges"),
+        P.actually ? chip(fmt(P.actually), "“actually”s") : null].filter(Boolean),
+      fine: "Matched by phrase patterns, so treat these as ballpark.", sticker: "🧐" });
+  }
+
+  // Nemesis
+  // Communication style: Claude names it; the chips are measured.
+  var CS = S.communication_style, IC = I.communication_style || {};
+  if (CS && S.prompts >= 30) card(next(), function (c) {
+    var chips = el("div", "chips");
+    chips.append(chip(fmt(CS.median_words), "words in a typical prompt"));
+    if (CS.lowercase_share >= .5) chips.append(chip(pct(CS.lowercase_share), "start lowercase"));
+    var op = (CS.top_openers || [])[0];
+    if (op) chips.append(chip("“" + op.name + "…” ×" + fmt(op.count), "favourite opener"));
+    var fav = (CS.top_short_replies || [])[0];
+    if (fav && !SAFE) chips.append(chip("“" + fav.name + "” ×" + fmt(fav.count), "favourite reply"));
+    else if (CS.short_share >= .05) chips.append(chip(pct(CS.short_share), "three words or fewer"));
+    // Context-dump champion: the biggest single message, pastes included.
+    var LP = CS.longest_prompt;
+    if (LP && LP.words >= 500) chips.append(chip(fmt(LP.words), "words in your biggest message"));
+    if (chips.children.length < 4) chips.append(chip(pct(CS.question_share), "are questions"));
+    var head = IC.name ? el("div", "big " + (IC.name.length > 14 ? "sm" : "md") + " pop", IC.name)
+                       : el("div", "big md pop", fmt(CS.median_words) + " words");
+    put(c, [el("div", "kicker", "Your communication style"), head,
+      el("div", "caption", IC.line || (CS.median_words <= 12 ? "Short and to the point. Claude got the gist." :
+        CS.median_words >= 40 ? "You write proper briefs. Claude appreciated the context." : "Not too short, not too long. Goldilocks prompting.")),
+      chips]);
+  }, { layout: "center", sticker: "💬" });
+
+  var NC = (S.nemesis_candidates || [])[0], NI = I.nemesis || {};
+  var nemName = NI.name || (NC && NC.name);
+  if (nemName && NC) card("ink", function (c) {
+    band(c.root, "nemesis", "20%");
+    var b = el("div", "big " + (nemName.length > 14 ? "sm" : "md") + " pop", nemName);
+    put(c, [el("div", "kicker", "Your nemesis"), b,
+      el("div", "caption", NI.caption || "Every year has one. You won. Mostly."),
+      (function () { var w = el("div", "chips"); w.append(chip(fmt(NC.frustrated), "frustrated prompts out of " + fmt(NC.prompts))); return w; })()]);
+  }, { layout: "center", sticker: "😤" });
+
+  // Catchphrases
+  var CP = S.claude_phrases || {}, cpKeys = Object.keys(CP).filter(function (x) { return CP[x] > 0; });
+  if (cpKeys.length >= 2) {
+    var right = (CP["You're absolutely right"] || 0) + (CP["You're right"] || 0);
+    var corr = SY ? SY.corrections : P.corrections;
+    var cpLine = right && corr ? "Claude said “you’re right” " + fmt(right) + " times. You corrected it " + fmt(corr) + " times. Seems fair." :
+      CP["Sorry / I apologise"] ? "Claude apologised " + fmt(CP["Sorry / I apologise"]) + " times. Feel free to accept." : "";
+    // Funniest thing Claude said: picked by the insights step from replies you laughed at.
+    // A paraphrase, never in the share-safe page.
+    var FC = !SAFE && I.funniest_claude, after = [];
+    if (FC) {
+      var box = el("div", "award pop funniest");
+      box.append(el("div", "who", (FC.label && FC.label.indexOf("surprising") >= 0 ? "🤯 " : "😂 ") + (FC.label || "Funniest thing Claude said")), el("div", "q", "“" + FC.quote + "”"));
+      if (FC.caption) box.append(el("div", "cap", FC.caption));
+      after.push(box);
+      if (FC.runner_up) after.push(el("div", "fine", "Runner-up: " + FC.runner_up));
+    }
+    listCard("Claude’s catchphrases", "Things Claude couldn’t stop saying",
+      cpKeys.sort(function (a, b) { return CP[b] - CP[a]; }).slice(0, FC ? 3 : 5).map(function (k) { return { name: "“" + k + "”", v: fmt(CP[k]) + "×" }; }),
+      next(), { layout: "top", caption: FC ? "" : cpLine, sticker: "💬", fine: FC ? "" : sinceNote, after: after });
+  }
+
+  // Setup: how they shaped Claude, plus things made for other people. The grid shows six
+  // cells, so items go in priority order: skills and shared work first.
+  (function () {
+    var items = [];
+    function add(v, one, many) { if (v) items.push({ v: v, l: v === 1 ? one : many }); }
+    if (setupCode) {
+      // Everything they wrote to teach Claude: personal skills, project skills they
+      // committed, and slash commands (personal and project).
+      add((setupCode.user_skills || []).length + (setupCode.project_skills || 0) + (setupCode.project_commands || 0) + (setupCode.commands || 0),
+        "skill or command you wrote", "skills and commands you wrote");
+    }
+    if ((W.messages_drafted || 0) >= 3) add(W.messages_drafted, "message for other humans", "messages for other humans");
+    if ((W.artefacts || 0) >= 2) add(W.artefacts, "artefact made", "artefacts made");
+    if (setupCode) {
+      add(setupCode.agents, "custom subagent", "custom subagents");
+      add(setupCode.plugins, "plugin", "plugins");
+      add(setupCode.claude_md_words, "word in your CLAUDE.md", "words in your CLAUDE.md");
+      add(setupCode.project_claude_md, "project with a CLAUDE.md", "projects with a CLAUDE.md");
+    }
+    if (setupApp) {
+      if (setupApp.projects_with_instructions) add(setupApp.projects_with_instructions, "app project with instructions", "app projects with instructions");
+      else add(setupApp.projects, "app project", "app projects");
+    }
+    if (!items.length) return;
+    var we = (S.work_signals || {}).we_share || 0;
+    card("teal", function (c) {
+      var g = el("div", "grid"), cells = [];
+      items.slice(0, 6).forEach(function (it) { var cell = el("div", "cell"); cell.append(counter(it.v, "val"), el("div", "lbl", it.l)); g.appendChild(cell); cells.push(cell); });
+      c.content.append(el("div", "spacer"), el("div", "kicker", "Your setup"), el("div", "unit", items.length >= 4 ? "Power user." : "Made it yours."), g,
+        el("div", "caption", (items.length >= 4 ? "You didn’t just use Claude, you trained it. Teacher of the year." : "A few tweaks to make it yours. Tasteful.") +
+          (we > .35 ? " And you said “we” a lot. Team player confirmed." : "")));
+      delay(Array.prototype.slice.call(c.content.children, 1, 3).concat(cells, [c.content.lastChild]));
+    }, { layout: "bottom", sticker: "🛠️" });
+  })();
+
+  // Cost
+  // Cost: everything we found (app chats all year plus whatever Claude Code logs survive),
+  // with the date range spelled out, and the last 30 days as a chip when logs are partial.
+  var L30 = C.last_30_days;
+  if (PART && C.total > 0) {
+    var bd = C.biggest_day;
+    var chipsC = [];
+    if (L30 && L30.usd > 0) chipsC.push(chip("$" + fmt(L30.usd), "in the last 30 days"));
+    if (S.claude_words) chipsC.push(chip(fmt(S.claude_words), "words Claude wrote you"));
+    hero("ink", { kicker: DEV ? "If you’d paid API rates" : "If Claude charged by the word", value: C.total, prefix: "$", dec: C.total < 100 ? 2 : 0,
+      unit: DEV ? "worth of tokens" : "worth of chat",
+      caption: "About " + fmt(Math.round(C.total / 5)) + " coffees." + (bd ? " Priciest day: " + dateLabel(bd.date) + " ($" + fmt(bd.usd, 2) + "). What were you doing?" : ""),
+      chips: chipsC, sticker: "💸",
+      fine: (chatP > 0 ? "App chats all year (a rough estimate), plus " : "") + "Claude Code since " + dateLabel(DW.from) +
+        " (it deletes older logs, so the real total is higher). List prices as of " + (C.pricing_as_of || "?") + "." });
+  } else if (C.total > 0) {
+    var fineText = "List prices as of " + (C.pricing_as_of || "?") + ".";
+    if (C.claude_app_estimate) fineText += DEV ? " App chats are a rough estimate: whole conversation re-sent each turn at " + prettyModel(C.chat_model_assumed) + " rates, no system prompt or files."
+      : " A rough estimate based on how much text went back and forth, at " + prettyModel(C.chat_model_assumed) + " developer prices. You didn’t actually pay this.";
+    hero("ink", { kicker: DEV ? "If you’d paid API rates" : "If Claude charged by the word", value: C.total, prefix: "$", dec: C.total < 100 ? 2 : 0,
+      unit: DEV ? "worth of tokens" : "worth of chat",
+      caption: "About " + fmt(Math.round(C.total / 5)) + " coffees." + (C.biggest_day ? " Priciest day: " + dateLabel(C.biggest_day.date) + " ($" + fmt(C.biggest_day.usd, 2) + "). What were you doing?" : ""),
+      fine: fineText, sticker: "💸",
+      chips: S.claude_words ? [chip(fmt(S.claude_words), "words Claude wrote you"),
+        chip(fmt(S.claude_words / 90000, 1), "novels’ worth")] : [] });
+  }
+
+  // Fun facts
+  // Both fun facts share one card, one above the other.
+  var FF = (I.fun_facts || []).slice(0, 2);
+  if (FF.length) card(next(), function (c) {
+    var nodes = [el("div", "kicker", FF.length > 1 ? "Two fun facts" : "Fun fact")];
+    FF.forEach(function (f, i) {
+      var box = el("div", "fact" + (i ? " second" : ""));
+      box.append(el("div", "fact-k", f.kicker), el("div", (f.big.length <= 8 ? "big md" : "big sm") + " pop", f.big),
+        el("div", "caption", f.caption));
+      nodes.push(box);
+    });
+    put(c, nodes);
+  }, { layout: "center", sticker: "🤓" });
+
+  // Awards night: up to three awards, each a generic paraphrase Claude wrote and the person
+  // approved. Never the prompt itself, and not in the share-safe page. An older insights
+  // file with only weirdest_question shows as a single award.
+  var WQ = I.weirdest_question || {}, AW = (I.awards || []).slice(0, 3);
+  if (!AW.length && WQ.question) AW = [{ award: "Weirdest question", winner: WQ.question, caption: WQ.caption }];
+  if (!SAFE && AW.length) card(next(), function (c) {
+    var nodes = [el("div", "kicker", "Awards night"), el("div", "unit", "And the award goes to…")];
+    AW.forEach(function (a) {
+      var box = el("div", "award pop");
+      box.append(el("div", "who", "🏆 " + a.award), el("div", "q", "“" + a.winner + "”"));
+      if (a.caption) box.append(el("div", "cap", a.caption));
+      nodes.push(box);
+    });
+    nodes.push(el("div", "fine", "Paraphrased, with the names taken out."));
+    put(c, nodes);
+  }, { layout: "center", sticker: "🏆" });
+
+  // Evolution
+  var EV = S.evolution || {}, IE = I.evolution || {};
+  if (EV.early && EV.late) card("tangerine", function (c) {
+    var e = EV.early, l = EV.late, rows = [];
+    function shift(label, a, b, kind) {
+      if (a === null || b === null || a === undefined || b === undefined) return;
+      var from, to;
+      if (kind === "rate") { if (Math.abs(b - a) < 0.03 && (a === 0 || Math.abs(b / a - 1) < 0.3)) return; from = pct(a); to = pct(b); }
+      else if (kind === "hour") { if (a === b) return; from = hourLabel(a); to = hourLabel(b); }
+      else { if (a === 0 || Math.abs(b / a - 1) < 0.25) return; from = fmt(a, a < 10 ? 1 : 0); to = fmt(b, b < 10 ? 1 : 0); }
+      rows.push({ label: label, from: from, to: to, up: kind === "hour" ? null : b > a, mag: kind === "hour" ? 0.3 : Math.abs(b - a) / Math.max(Math.abs(a), 0.01) });
+    }
+    shift("Words per prompt", e.avg_prompt_words, l.avg_prompt_words, "num");
+    shift("Prompts per day", e.prompts_per_active_day, l.prompts_per_active_day, "num");
+    shift("Push-back (“why?”)", e.challenge_rate, l.challenge_rate, "rate");
+    shift("Corrections", e.correction_rate, l.correction_rate, "rate");
+    shift("“Yes, do it” replies", e.rubber_stamp_rate, l.rubber_stamp_rate, "rate");
+    shift("Please", e.please_rate, l.please_rate, "rate");
+    shift("Swearing", e.swear_rate, l.swear_rate, "rate");
+    shift("Peak hour", e.peak_hour, l.peak_hour, "hour");
+    // code_share spans all sources, so it contradicts an app-chats-only comparison
+    if (DEV && EV.basis !== "Claude app chats") shift("Claude Code share", e.code_share, l.code_share, "rate");
+    rows.sort(function (a, b) { return b.mag - a.mag; });
+    rows = rows.slice(0, 4);
+    var list = el("div", "list"), rr = [];
+    rows.forEach(function (r) {
+      var row = el("div", "row");
+      var lab = el("span", "label", r.label); lab.style.fontSize = "4.6cqw";
+      var v = el("span", "v", r.from + "  →  " + r.to + (r.up === null ? "" : r.up ? "  ↑" : "  ↓")); v.style.opacity = "1"; v.style.fontSize = "max(13px, 4cqw)";
+      row.append(lab, v); list.appendChild(row); rr.push(row);
+    });
+    // "Then vs now" names from insights sit on top of the measured changes (one card).
+    var head = [el("div", "kicker", e.label + " vs " + l.label)];
+    if (IE.then && IE.then.name && IE.now && IE.now.name) {
+      var thenEl = el("div", "unit", "Then: " + IE.then.name); thenEl.style.opacity = ".6";
+      head.push(thenEl, el("div", "big sm pop", "Now: " + IE.now.name));
+    } else head.push(el("div", "unit", rows.length ? "How you changed" : "Remarkably consistent"));
+    var tail = [];
+    if (IE.summary || IE.theme_shift) tail.push(el("div", "caption", IE.summary || IE.theme_shift));
+    tail.push(el("div", "fine", "Behaviour compared using " + (EV.basis || "all sources") + ", first vs last active months."));
+    c.content.append.apply(c.content, [el("div", "spacer")].concat(head, [list], tail));
+    delay(head.concat(rr, tail));
+  }, { layout: "bottom" });
+
+  // The roast: up to three one-liners Claude wrote from the stats, approved by the person.
+  var RO = (I.roast || []).filter(Boolean).slice(0, 3);
+  if (RO.length) card("ink", function (c) {
+    var nodes = [el("div", "kicker", "The roast"), el("div", "unit", "Brace yourself")];
+    RO.forEach(function (line) { nodes.push(el("div", "roast-line pop", "🔥 " + line)); });
+    nodes.push(el("div", "caption", "We say it with love. Mostly."));
+    put(c, nodes);
+  }, { layout: "center", sticker: "🎤" });
+
+  // Anthem of the year: a real song picked from Claude's shortlist, as a "now playing" screen.
+  var AN = I.anthem;
+  if (AN) card("tangerine", function (c) {
+    var player = el("div", "player");
+    var bar = el("div", "track"), fill = el("div", "fill"); bar.appendChild(fill);
+    var times = el("div", "times"); times.append(el("span", "", "2:26"), el("span", "", "∞"));
+    player.append(bar, times, el("div", "controls", "⏮  ⏸  ⏭"));
+    put(c, [el("div", "kicker", "Your " + S.year + " anthem"), el("div", "unit", "Now playing, on repeat"),
+      el("div", "big " + (AN.title.length > 18 ? "sm" : "md") + " pop", AN.title),
+      AN.artist ? el("div", "unit", AN.artist) : null, player,
+      AN.why ? el("div", "caption", AN.why) : null]);
+  }, { layout: "center", sticker: "🎧" });
+
+  // Film of the year: a real film from Claude's shortlist, as a cinema title card.
+  var FM = I.film;
+  if (FM) card("ink", function (c) {
+    band(c.root, "NOW SHOWING", "14%");
+    var sw = M.swear_total || sum((M.swear_words || []).map(function (w) { return w.count; })) || M.swears || 0;
+    var rating = sw >= 20 ? "Rated R for strong language (" + fmt(sw) + " swears)" :
+      sw > 0 ? "Rated PG-13 for mild language (" + fmt(sw) + " swears)" : "Rated G. Not a single swear.";
+    put(c, [el("div", "kicker", "Your year, the film"),
+      el("div", "big " + (FM.title.length > 14 ? "sm" : "md") + " pop", FM.title),
+      FM.year ? el("div", "unit", "(" + FM.year + ")") : null,
+      FM.why ? el("div", "caption", FM.why) : null,
+      el("div", "credits", "Starring you · Co-starring Claude"),
+      el("div", "fine", rating)]);
+  }, { layout: "center", sticker: "🎬" });
+
+  // Personality, part 1: the reveal. Just the name and tagline, big.
+  card("grape", function (c) {
+    band(c.root, persona.name, "18%");
+    put(c, [el("div", "kicker", "Your Claude personality"), el("div", "big md pop", persona.name),
+      persona.tagline ? el("div", "unit", persona.tagline) : null]);
+  }, { layout: "center", sticker: "🌟" });
+
+  // Personality, part 2: the traits as the main event, then the evidence.
+  if ((persona.traits || []).length || persona.description) card("ink", function (c) {
+    var list = el("div", "traits"), rows = [];
+    (persona.traits || []).slice(0, 4).forEach(function (t) { var r = el("div", "trait", t); list.appendChild(r); rows.push(r); });
+    c.content.append(el("div", "kicker", "What makes you " + persona.name), list);
+    if (persona.description) c.content.append(el("div", "caption", persona.description));
+    delay([c.content.children[0]].concat(rows, persona.description ? [c.content.lastChild] : []));
+  }, { layout: "center", sticker: "🔍" });
+
+  // Summary
+  card("ink", function (c) {
+    var g = el("div", "grid");
+    function cell(l, v, wide) { var x = el("div", "cell" + (wide ? " wide" : "")); x.append(el("div", "lbl", l), el("div", "val", v)); g.appendChild(x); }
+    if (!LIGHT) cell("Personality", persona.name, true);
+    cell("Days", fmt(S.days_active));
+    if (S.hours_active < 1) cell("Minutes", "~" + fmt(Math.max(1, Math.round(S.hours_active * 60)))); else cell("Hours", "~" + fmt(S.hours_active));
+    cell("Prompts", fmt(S.prompts)); cell("Sessions", fmt(S.sessions));
+    if (!LIGHT) {
+      if ((I.themes || []).length) cell("Top theme", I.headline_theme || I.themes[0].name, true);
+      if (WV.name) cell("Work vibe", WV.name);
+      else if (skillItems.length && !SAFE) cell("Top skill", skillItems[0].name);
+      cell("Peak hour", hourLabel(S.peak_hour));
+    }
+    // Same figure as the cost card: the last 30 days when the logs don't cover the year.
+    if (C.total > 0) cell(PART ? "API value (that we found)" : "API value", "$" + fmt(C.total));
+    if (!LIGHT) cell("Please / thanks", fmt(M.please || 0) + " / " + fmt(M.thanks || 0));
+    var cov = S.sources && S.sources.coverage ? Object.keys(S.sources.coverage).map(function (src) {
+      var x = S.sources.coverage[src]; return src + " " + (x.first || "").slice(0, 10) + " → " + (x.last || "").slice(0, 10);
+    }).join(" · ") : "";
+    put(c, [el("div", "spacer"), el("div", "kicker", (name ? name + "’s " : "My ") + YEAR + " with Claude"), g,
+      el("div", "fine", "Data: " + (cov || "none") + ((S.notes || []).length ? ". " + S.notes.join(" ") : "")),
+      el("div", "replay", "↺ Tap to watch again")]);
+  }, { layout: "bottom", last: true, calm: true, basic: !NONE });
+
+  // =========================================================== PLAYER
+  var root = document.getElementById("cards"), prog = document.getElementById("progress"), stage = document.getElementById("stage");
+  var DURATION = 7000, idx = 0, start = 0, paused = false, elapsed = 0;
+  var built = cards.map(function (cd, i) {
+    var th = T[cd.theme];
+    var r = el("section", "card lay-" + (cd.opts.layout || "bottom") + (th[4] ? " dark" : ""));
+    r.style.background = th[0]; r.style.color = th[1];
+    decorate(r, cd.theme, i + 1, cd.opts.calm || cd.theme === "ink");
+    if (cd.opts.sticker) { r.classList.add("has-sticker"); var st = el("div", "sticker", cd.opts.sticker); st.setAttribute("aria-hidden", "true"); r.appendChild(st); }
+    var content = el("div", "content"); r.appendChild(content);
+    cd.build({ root: r, content: content, theme: cd.theme });
+    root.appendChild(r);
+    var seg = el("div", "seg"); seg.appendChild(el("i")); prog.appendChild(seg);
+    return { root: r, seg: seg, theme: cd.theme };
+  });
+  document.getElementById("brand").textContent = "Wrapped · " + YEAR;
+
+  // Shrink giant numbers until their final value fits the card width.
+  function fitAll(r) {
+    var avail = r.querySelector(".content").clientWidth;
+    r.querySelectorAll(".fit").forEach(function (e) {
+      var finalText = e.dataset.final || e.textContent;
+      var probe = el("span", e.className.replace(/\b(fit|pop|rise)\b/g, ""), finalText);
+      probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;left:-9999px;top:0;";
+      r.appendChild(probe);
+      var size = stage.clientWidth * (finalText.length <= 3 ? 0.62 : 0.5);
+      probe.style.fontSize = size + "px";
+      while (probe.offsetWidth > avail * 0.96 && size > 24) { size -= 3; probe.style.fontSize = size + "px"; }
+      r.removeChild(probe);
+      e.style.fontSize = size + "px";
+      e.dataset.text = finalText;
+    });
+  }
+  function animateCounters(r) {
+    r.querySelectorAll("[data-count]").forEach(function (e) {
+      var target = parseFloat(e.dataset.count) || 0, dec = +e.dataset.dec, t0 = performance.now();
+      (function tick(t) {
+        // rAF's frame time can be a little earlier than t0, so clamp at 0 or the first
+        // frame shows a negative number.
+        var p = Math.max(0, Math.min(1, (t - t0) / 1300)), v = target * (1 - Math.pow(1 - p, 3));
+        var txt = e.dataset.prefix + fmt(v, dec) + e.dataset.suffix;
+        e.textContent = txt; if (e.classList.contains("echo")) e.dataset.text = txt;
+        if (p < 1) requestAnimationFrame(tick);
+      })(t0);
+    });
+    r.querySelectorAll("[data-w]").forEach(function (f) { f.style.width = "0"; setTimeout(function () { f.style.width = f.dataset.w + "%"; }, 350); });
+    r.querySelectorAll("[data-h]").forEach(function (b, i) { b.style.height = "0"; setTimeout(function () { b.style.height = b.dataset.h + "%"; }, 300 + i * 25); });
+  }
+  function go(i) {
+    if (i < 0) i = 0;
+    if (i >= built.length) i = built.length - 1;
+    built.forEach(function (b, j) {
+      b.root.classList.toggle("active", j === i);
+      b.seg.firstChild.style.width = j < i ? "100%" : "0";
+      if (j !== i) b.root.querySelectorAll(".rise,.pop").forEach(function (n) { n.style.animation = "none"; n.offsetHeight; n.style.animation = ""; });
+    });
+    document.querySelector(".topbar").style.color = T[built[i].theme][1];
+    idx = i; elapsed = 0; start = performance.now();
+    fitAll(built[i].root);
+    animateCounters(built[i].root);
+  }
+  function loop(t) {
+    if (!paused && !cards[idx].opts.last) {
+      elapsed = t - start;
+      built[idx].seg.firstChild.style.width = Math.min(100, elapsed / DURATION * 100) + "%";
+      if (elapsed >= DURATION) go(idx + 1);
+    }
+    requestAnimationFrame(loop);
+  }
+  function setPaused(p) {
+    paused = p; document.getElementById("pause").textContent = p ? "▶" : "❚❚";
+    if (!p) start = performance.now() - elapsed;
+  }
+  document.getElementById("tapL").addEventListener("click", function () { go(idx - 1); });
+  document.getElementById("tapR").addEventListener("click", function () { go(idx === built.length - 1 ? 0 : idx + 1); });
+  document.getElementById("pause").addEventListener("click", function (e) { e.stopPropagation(); setPaused(!paused); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowRight") go(idx + 1); else if (e.key === "ArrowLeft") go(idx - 1);
+    else if (e.key === " ") { e.preventDefault(); setPaused(!paused); }
+  });
+  window.addEventListener("resize", function () { fitAll(built[idx].root); });
+  var q = location.hash.match(/card=(\d+)/); // #card=3 jumps to a card (handy for screenshots)
+  if (location.hash.indexOf("paused") > -1) setPaused(true);
+  function startPlayer() { go(q ? +q[1] : 0); requestAnimationFrame(loop); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(startPlayer); else startPlayer();
+})();
+</script>
+</body>
+</html>

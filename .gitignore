@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+
+# Never commit anyone's recap data or pages
+stats.json
+insights.json
+sample.json
+wrapped*.html
+*.zip
+.DS_Store
