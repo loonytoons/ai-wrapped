@@ -33,6 +33,14 @@ def clamp_str(v, n):
     return v[:n] if isinstance(v, str) else ""
 
 
+def clamp_words(v, n):
+    """Like clamp_str, but a cut ends at a whole word with "…", so a title never stops mid-word."""
+    if not isinstance(v, str) or len(v) <= n:
+        return clamp_str(v, n)
+    cut = v[:n - 1].rsplit(" ", 1)[0].rstrip(" ,:;-–—(")
+    return cut + "…"
+
+
 def clean_insights(ins):
     """Keep only the expected fields, with length caps."""
     out = {}
@@ -90,7 +98,7 @@ def clean_insights(ins):
         if isinstance(an, str):
             an = {"title": an}
         if isinstance(an, dict) and isinstance(an.get("title"), str) and an["title"].strip():
-            anthems.append({"title": clamp_str(an["title"].strip().strip("“”\""), 60),
+            anthems.append({"title": clamp_words(an["title"].strip().strip("“”\""), 80),
                             "artist": clamp_str(an.get("artist") or "", 40),
                             "why": clamp_str(an.get("why") or "", 90)})
     if anthems:
@@ -103,7 +111,7 @@ def clean_insights(ins):
     for f in raw[:8]:
         if isinstance(f, dict) and isinstance(f.get("title"), str) and f["title"].strip():
             yr = str(f.get("year") or "").strip()
-            films.append({"title": clamp_str(f["title"].strip().strip("“”\""), 60),
+            films.append({"title": clamp_words(f["title"].strip().strip("“”\""), 80),
                           "year": yr if re.fullmatch(r"(18|19|20)\d\d", yr) else "",
                           "why": clamp_str(f.get("why") or "", 90)})
     if films:

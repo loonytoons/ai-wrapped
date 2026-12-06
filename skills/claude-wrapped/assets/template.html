@@ -145,6 +145,7 @@
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.8cqh 4cqw; }
   .grid .cell .lbl { font-size: max(10px, 2.8cqw); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .65; }
   .grid .cell .val { font: 800 6.8cqw/1.05 var(--display); letter-spacing: -.03em; margin-top: 2px; }
+  .grid .cell .val.long { font-size: 5cqw; }
   .grid .cell.wide { grid-column: 1 / -1; }
   .grid .cell.wide .val { font-size: 9cqw; }
 
@@ -907,7 +908,7 @@
   // Summary
   card("ink", function (c) {
     var g = el("div", "grid");
-    function cell(l, v, wide) { var x = el("div", "cell" + (wide ? " wide" : "")); x.append(el("div", "lbl", l), el("div", "val", v)); g.appendChild(x); }
+    function cell(l, v, wide) { var x = el("div", "cell" + (wide ? " wide" : "")); x.append(el("div", "lbl", l), el("div", "val" + (!wide && v.length > 12 ? " long" : ""), v)); g.appendChild(x); }
     if (!LIGHT) cell("Personality", persona.name, true);
     cell("Days", fmt(S.days_active));
     if (S.hours_active < 1) cell("Minutes", "~" + fmt(Math.max(1, Math.round(S.hours_active * 60)))); else cell("Hours", "~" + fmt(S.hours_active));
@@ -918,9 +919,15 @@
       else if (skillItems.length && !SAFE) cell("Top skill", skillItems[0].name);
       cell("Peak hour", hourLabel(S.peak_hour));
     }
-    // Same figure as the cost card: the last 30 days when the logs don't cover the year.
-    if (C.total > 0) cell(PART ? "API value (that we found)" : "API value", "$" + fmt(C.total));
-    if (!LIGHT) cell("Please / thanks", fmt(M.please || 0) + " / " + fmt(M.thanks || 0));
+    // Short form here (the big cards show the full title): drop a subtitle, else cut at a word.
+    function shortTitle(t) {
+      if (t.length <= 34) return t;
+      var m = t.search(/\s+or:|:|\s+\(|\s+[-–—]\s+/);
+      if (m >= 4 && m <= 34) return t.slice(0, m);
+      return t.slice(0, 33).replace(/\s+\S*$/, "").replace(/[\s,:;(\-–—]+$/, "") + "…";
+    }
+    if (AN) cell("Anthem", shortTitle(AN.title));
+    if (FM) cell("Film", shortTitle(FM.title));
     var cov = S.sources && S.sources.coverage ? Object.keys(S.sources.coverage).map(function (src) {
       var x = S.sources.coverage[src]; return src + " " + (x.first || "").slice(0, 10) + " → " + (x.last || "").slice(0, 10);
     }).join(" · ") : "";
